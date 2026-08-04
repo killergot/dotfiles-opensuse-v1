@@ -1,9 +1,13 @@
 local M = {}
 
+local plugins = require("rub.plugins")
+
 local dap = nil
 local dap_python = nil
 local dapui = nil
 local last_dap_action = nil
+local configured = false
+local keymaps_configured = false
 
 local function refresh_dapui()
   if dapui then
@@ -33,6 +37,10 @@ end
 
 function M.run_python(action, desc)
   return function()
+    if not M.ensure_configured() then
+      return
+    end
+
     if not dap_python then
       vim.notify("nvim-dap-python is not available", vim.log.levels.WARN)
       return
@@ -62,11 +70,34 @@ local function repeat_last_dap_action_or_dot()
   vim.cmd("normal! " .. vim.v.count1 .. ".")
 end
 
-function M.setup()
+local function run_dap_action(action, desc)
+  return function()
+    if not M.ensure_configured() then
+      return
+    end
+
+    local ok, err = pcall(action)
+
+    if not ok then
+      vim.notify(desc .. " failed: " .. tostring(err), vim.log.levels.ERROR)
+    end
+  end
+end
+
+function M.ensure_configured()
+  if configured then
+    return true
+  end
+
+  if not plugins.ensure_dap() then
+    return false
+  end
+
   local ok_dap, loaded_dap = pcall(require, "dap")
 
   if not ok_dap then
-    return
+    vim.notify("nvim-dap is not available", vim.log.levels.WARN)
+    return false
   end
 
   dap = loaded_dap
@@ -75,23 +106,6 @@ function M.setup()
   vim.api.nvim_set_hl(0, "DapStoppedNumber", { fg = "#f9e2af", bold = true })
   vim.fn.sign_define("DapBreakpoint", { text = "", numhl = "DapBreakpointNumber" })
   vim.fn.sign_define("DapStopped", { text = "", numhl = "DapStoppedNumber" })
-
-  vim.keymap.set("n", "<leader>db", function()
-    dap.toggle_breakpoint()
-    refresh_dapui()
-  end, { desc = "DAP toggle breakpoint" })
-
-  vim.keymap.set("n", "<leader>dB", function()
-    dap.set_breakpoint(vim.fn.input("Breakpoint condition: "))
-    refresh_dapui()
-  end, { desc = "DAP conditional breakpoint" })
-  vim.keymap.set("n", "<leader>dc", remember_dap_action(dap.continue), { desc = "DAP continue" })
-  vim.keymap.set("n", "<leader>dn", remember_dap_action(dap.step_over), { desc = "DAP step over" })
-  vim.keymap.set("n", "<leader>di", remember_dap_action(dap.step_into), { desc = "DAP step into" })
-  vim.keymap.set("n", "<leader>do", remember_dap_action(dap.step_out), { desc = "DAP step out" })
-  vim.keymap.set("n", "<leader>dr", dap.repl.toggle, { desc = "DAP toggle REPL" })
-  vim.keymap.set("n", "<leader>dq", dap.terminate, { desc = "DAP terminate" })
-  vim.keymap.set("n", ".", repeat_last_dap_action_or_dot, { desc = "Repeat last DAP action or change" })
 
   local ok_dapui, loaded_dapui = pcall(require, "dapui")
 
@@ -110,23 +124,74 @@ function M.setup()
     dap.listeners.before.launch.dapui_config = function()
       dapui.open()
     end
-    dap.listeners.before.event_terminated.dapui_config = function()
-      dapui.close()
-    end
-    dap.listeners.before.event_exited.dapui_config = function()
-      dapui.close()
-    end
   end
 
   local ok_dap_python, loaded_dap_python = pcall(require, "dap-python")
 
-  if not ok_dap_python then
+  if ok_dap_python then
+    dap_python = loaded_dap_python
+    dap_python.setup(python_debug_adapter())
+    dap_python.test_runner = "pytest"
+  end
+
+  configured = true
+  return true
+end
+
+function M.setup()
+  if keymaps_configured then
     return
   end
 
-  dap_python = loaded_dap_python
-  dap_python.setup(python_debug_adapter())
-  dap_python.test_runner = "pytest"
+  keymaps_configured = true
+
+  vim.keymap.set("n", "<leader>db", run_dap_action(function()
+    dap.toggle_breakpoint()
+    refresh_dapui()
+  end, "DAP toggle breakpoint"), { desc = "DAP toggle breakpoint" })
+
+  vim.keymap.set("n", "<leader>dB", run_dap_action(function()
+    dap.set_breakpoint(vim.fn.input("Breakpoint condition: "))
+    refresh_dapui()
+  end, "DAP conditional breakpoint"), { desc = "DAP conditional breakpoint" })
+
+  vim.keymap.set("n", "<leader>dc", run_dap_action(function()
+    remember_dap_action(dap.continue)()
+  end, "DAP continue"), { desc = "DAP continue" })
+
+  vim.keymap.set("n", "<leader>dn", run_dap_action(function()
+    remember_dap_action(dap.step_over)()
+  end, "DAP step over"), { desc = "DAP step over" })
+
+  vim.keymap.set("n", "<leader>di", run_dap_action(function()
+    remember_dap_action(dap.step_into)()
+  end, "DAP step into"), { desc = "DAP step into" })
+
+  vim.keymap.set("n", "<leader>do", run_dap_action(function()
+    remember_dap_action(dap.step_out)()
+  end, "DAP step out"), { desc = "DAP step out" })
+
+  vim.keymap.set("n", "<leader>dr", run_dap_action(function()
+    dap.repl.toggle()
+  end, "DAP toggle REPL"), { desc = "DAP toggle REPL" })
+
+  vim.keymap.set("n", "<leader>dq", run_dap_action(function()
+    dap.terminate()
+  end, "DAP terminate"), { desc = "DAP terminate" })
+
+  vim.keymap.set("n", "<leader>du", run_dap_action(function()
+    if dapui then
+      dapui.toggle()
+    end
+  end, "DAP UI toggle"), { desc = "DAP UI toggle" })
+
+  vim.keymap.set({ "n", "v" }, "<leader>de", run_dap_action(function()
+    if dapui then
+      dapui.eval()
+    end
+  end, "DAP UI eval expression"), { desc = "DAP UI eval expression" })
+
+  vim.keymap.set("n", ".", repeat_last_dap_action_or_dot, { desc = "Repeat last DAP action or change" })
 end
 
 return M
