@@ -9,6 +9,33 @@ local last_dap_action = nil
 local configured = false
 local keymaps_configured = false
 
+local function is_dapui_buffer(buf)
+  local filetype = vim.bo[buf].filetype
+  return filetype == "dap-repl" or filetype:match("^dapui_") ~= nil
+end
+
+local function dapui_is_visible()
+  for _, win in ipairs(vim.api.nvim_list_wins()) do
+    if is_dapui_buffer(vim.api.nvim_win_get_buf(win)) then
+      return true
+    end
+  end
+
+  return false
+end
+
+local function non_dapui_window_count()
+  local count = 0
+
+  for _, win in ipairs(vim.api.nvim_list_wins()) do
+    if not is_dapui_buffer(vim.api.nvim_win_get_buf(win)) then
+      count = count + 1
+    end
+  end
+
+  return count
+end
+
 local function refresh_dapui()
   if dapui then
     vim.schedule(function()
@@ -113,11 +140,6 @@ function M.ensure_configured()
     dapui = loaded_dapui
     dapui.setup()
 
-    vim.keymap.set("n", "<leader>du", dapui.toggle, { desc = "DAP UI toggle" })
-    vim.keymap.set({ "n", "v" }, "<leader>de", function()
-      dapui.eval()
-    end, { desc = "DAP UI eval expression" })
-
     dap.listeners.before.attach.dapui_config = function()
       dapui.open()
     end
@@ -144,6 +166,19 @@ function M.setup()
   end
 
   keymaps_configured = true
+  local group = vim.api.nvim_create_augroup("rub_dap", { clear = true })
+
+  vim.api.nvim_create_autocmd("QuitPre", {
+    group = group,
+    callback = function()
+      local quitting_regular_window = not is_dapui_buffer(vim.api.nvim_get_current_buf())
+      local quitting_last_regular_window = non_dapui_window_count() == 1
+
+      if dapui and quitting_regular_window and dapui_is_visible() and quitting_last_regular_window then
+        M.close_ui()
+      end
+    end,
+  })
 
   vim.keymap.set("n", "<leader>db", run_dap_action(function()
     dap.toggle_breakpoint()
