@@ -5,3 +5,7 @@ end
 # Qwen Code PATH block begin
 set -gx PATH '/home/rub/.local/bin' $PATH
 # Qwen Code PATH block end
+
+function lazyvim
+    env NVIM_APPNAME=nvim-lazyvim nvim $argv
+end

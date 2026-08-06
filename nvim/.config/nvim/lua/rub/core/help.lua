@@ -139,6 +139,10 @@ local function open_vim_help()
     ":copen      quickfix list",
     ":lopen      location list",
     "",
+    "Fun",
+    "<leader>ap toggle pet",
+    ":PetStart / :PetStop",
+    "",
     "q или Esc закрыть это окно",
   })
 end
