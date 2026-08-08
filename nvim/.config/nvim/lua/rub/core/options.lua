@@ -6,3 +6,4 @@ vim.opt.cursorline = true
 vim.opt.signcolumn = "no"
 vim.opt.clipboard = "unnamedplus"
 vim.opt.completeopt = { "menu", "menuone", "noselect", "popup" }
+vim.opt.scrolloff = 7
