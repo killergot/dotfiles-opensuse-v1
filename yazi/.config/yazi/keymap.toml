@@ -1,0 +1,15 @@
+[mgr]
+prepend_keymap = [
+	{ on = [ "g", "h" ], run = "cd ~", desc = "Cd home" },
+	{ on = [ "g", "c" ], run = "cd ~/.config", desc = "Cd config" },
+	{ on = [ "g", "n" ], run = "cd ~/.config/nvim", desc = "Cd nvim config" },
+	{ on = [ "g", "D" ], run = "cd ~/dotfiles", desc = "Cd dotfiles" },
+	{ on = [ "g", "d" ], run = "cd ~/Downloads", desc = "Cd downloads" },
+	{ on = [ "g", "o" ], run = "cd ~/Documents", desc = "Cd documents" },
+	{ on = [ "g", "p" ], run = "cd ~/Pictures", desc = "Cd pictures" },
+
+	{ on = [ "g", "f" ], run = 'search_do --via=fd --args="-d 3"', desc = "Flat view" },
+	{ on = [ "g", "r" ], run = 'shell -- ya emit cd "$(git rev-parse --show-toplevel)"', desc = "Cd git root" },
+
+	{ on = [ "y", "p" ], run = 'shell -- for path in %s; do echo "$path"; done | wl-copy', desc = "Copy selected paths" },
+]

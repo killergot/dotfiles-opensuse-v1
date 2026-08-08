@@ -1,0 +1,45 @@
+[mgr]
+ratio = [1, 4, 3]
+sort_by = "natural"
+sort_sensitive = false
+sort_reverse = false
+sort_dir_first = true
+sort_translit = true
+linemode = "size"
+show_hidden = true
+show_symlink = true
+scrolloff = 8
+
+[preview]
+wrap = "yes"
+tab_size = 2
+max_width = 1600
+max_height = 2200
+image_delay = 30
+image_filter = "lanczos3"
+image_quality = 80
+
+[opener]
+edit = [
+	{ run = "nvim %s", block = true, desc = "nvim", for = "unix" },
+]
+open = [
+	{ run = "xdg-open %s1", orphan = true, desc = "Open", for = "unix" },
+]
+
+[open]
+prepend_rules = [
+	{ mime = "text/*", use = "edit" },
+	{ mime = "application/json", use = "edit" },
+	{ url = "*.{toml,lua,md,json,yml,yaml,ini,conf,sh,fish,zsh,bash,py,js,ts,tsx,jsx,rs,go,c,cpp,h,hpp,css,html,xml,sql,env}", use = "edit" },
+	{ mime = "image/*", use = "open" },
+	{ mime = "video/*", use = "open" },
+	{ mime = "audio/*", use = "open" },
+	{ mime = "application/pdf", use = "open" },
+]
+
+[which]
+sort_by = "key"
+sort_sensitive = false
+sort_reverse = false
+sort_translit = true

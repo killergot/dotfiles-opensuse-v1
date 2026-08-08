@@ -17,6 +17,11 @@ Each top-level directory is a package:
 - `qutebrowser` -> `.config/qutebrowser`
 - `nvim` -> `.config/nvim`
 - `thunar` -> `.config/Thunar`
+- `yazi` -> `.config/yazi`
+- `nwg-look` -> `.config/nwg-look`
+- `xsettingsd` -> `.config/xsettingsd`
+- `xdg` -> `.config/user-dirs.dirs`
+- `nuxt` -> `.config/.nuxtrc`
 
 ## Install on a new system
 
@@ -49,7 +54,7 @@ If `stow` is installed, the same package layout can be used directly:
 
 ```sh
 cd ~/dotfiles
-stow -t "$HOME" shell fish kitty btop niri qutebrowser nvim thunar readline vieb
+stow -t "$HOME" shell fish kitty btop niri qutebrowser nvim thunar readline vieb yazi nwg-look xsettingsd xdg nuxt
 ```
 
 On openSUSE, install stow with:

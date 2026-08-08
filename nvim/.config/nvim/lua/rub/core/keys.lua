@@ -86,6 +86,9 @@ vim.keymap.set = function(mode, lhs, rhs, opts)
   end
 end
 
+vim.keymap._rub_original_set({ "n", "x" }, "пс", "gc", { remap = true, desc = "Toggle comment" })
+vim.keymap._rub_original_set("n", "псс", "gcc", { remap = true, desc = "Toggle comment line" })
+
 local cmd_aliases = {
   ["ц"] = "w",
   ["цй"] = "wq",

@@ -45,6 +45,20 @@ link_file() {
   printf 'link: %s -> %s\n' "$dest" "$src"
 }
 
+list_package_files() {
+  if git -C "$repo_dir" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    git -C "$repo_dir" ls-files --cached --others --exclude-standard -- "$package" | sort |
+      while IFS= read -r rel; do
+        src=$repo_dir/$rel
+        if [ -f "$src" ]; then
+          printf '%s\n' "$src"
+        fi
+      done
+  else
+    find "$package_dir" -type f | sort
+  fi
+}
+
 install_package() {
   package=$1
   package_dir=$repo_dir/$package
@@ -54,7 +68,7 @@ install_package() {
     return 1
   fi
 
-  find "$package_dir" -type f | sort | while IFS= read -r src; do
+  list_package_files | while IFS= read -r src; do
     link_file "$src"
   done
 }
