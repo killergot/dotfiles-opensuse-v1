@@ -1,0 +1,98 @@
+@import "colors.css";
+
+* {
+    border: none;
+    border-radius: 0;
+    font-family: "Source Sans Pro", "FontAwesome 6 Free";
+    font-size: 15px;
+    box-shadow: none;
+    text-shadow: none;
+    transition-duration: 0s;
+}
+
+window#waybar {
+    color: @theme_text;
+    background-color: @theme_bar_bg;
+    border-bottom: 2px solid @theme_bar_border;
+}
+
+window#waybar.solo {
+    color: @theme_text;
+}
+
+#custom-darkmode {
+    color: @theme_text;
+    margin: 0px 7px 0px 8px;
+    padding: 0px 8px;
+    border-radius: 6px;
+    background-color: @theme_workspace_active_bg;
+}
+
+#custom-darkmode.dark {
+    color: @theme_workspace_active;
+}
+
+#workspaces {
+    margin-right: 5px;
+}
+
+#workspaces button {
+    padding: 0 5px;
+    color: @theme_workspace;
+}
+
+#workspaces button.focused,
+#workspaces button.active,
+#workspaces button.visible {
+    color: @theme_workspace_active;
+    background-color: @theme_workspace_active_bg;
+}
+
+#workspaces button.urgent {
+    color: @theme_urgent;
+}
+
+#mode,
+#battery,
+#cpu,
+#memory,
+#network,
+#bluetooth,
+#pulseaudio,
+#idle_inhibitor,
+#temperature,
+#language,
+#backlight {
+    color: @theme_text;
+    margin: 0px 6px 0px 10px;
+}
+
+#clock {
+    color: @theme_text;
+    margin: 0px 6px 0px 10px;
+}
+
+#window {
+    color: @theme_window_text;
+}
+
+#battery.warning {
+    color: @theme_warning;
+}
+
+#battery.critical {
+    color: @theme_critical;
+}
+
+#battery.charging {
+    color: @theme_success;
+}
+
+#bluetooth.disabled,
+#bluetooth.off {
+    color: @theme_disabled;
+}
+
+#bluetooth.connected {
+    color: @theme_success;
+}

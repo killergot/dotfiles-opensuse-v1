@@ -13,6 +13,7 @@ Each top-level directory is a package:
 - `kitty` -> `.config/kitty`
 - `btop` -> `.config/btop`
 - `niri` -> `.config/niri`
+- `waybar` -> `.config/waybar`
 - `mako` -> `.config/mako`
 - `qutebrowser` -> `.config/qutebrowser`
 - `nvim` -> `.config/nvim`
@@ -54,7 +55,7 @@ If `stow` is installed, the same package layout can be used directly:
 
 ```sh
 cd ~/dotfiles
-stow -t "$HOME" shell fish kitty btop niri qutebrowser nvim thunar readline vieb yazi nwg-look xsettingsd xdg nuxt
+stow -t "$HOME" shell fish kitty btop niri waybar qutebrowser nvim thunar readline vieb yazi nwg-look xsettingsd xdg nuxt
 ```
 
 On openSUSE, install stow with:

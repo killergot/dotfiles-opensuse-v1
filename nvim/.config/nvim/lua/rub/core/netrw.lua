@@ -1,6 +1,7 @@
 local dap = require("rub.dap")
+local yazi = require("rub.yazi")
 
 vim.keymap.set("n", "-", function()
   dap.close_ui()
-  vim.cmd("Ex")
-end, { desc = "Open netrw" })
+  yazi.open()
+end, { desc = "Open yazi" })

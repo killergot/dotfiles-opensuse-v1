@@ -15,6 +15,14 @@
     "nvim-nio": {
       "rev": "edcc181a875301dd21840189aa2f2f9ad69fc172",
       "src": "https://github.com/nvim-neotest/nvim-nio"
+    },
+    "plenary.nvim": {
+      "rev": "74b06c6c75e4eeb3108ec01852001636d85a932b",
+      "src": "https://github.com/nvim-lua/plenary.nvim"
+    },
+    "yazi.nvim": {
+      "rev": "cd5c719651fcb93a480fc7a6e4a5ac197dcf8e3e",
+      "src": "https://github.com/mikavilpas/yazi.nvim"
     }
   }
 }

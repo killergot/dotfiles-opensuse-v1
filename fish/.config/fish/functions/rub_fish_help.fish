@@ -1,0 +1,47 @@
+function rub_fish_help --description 'Show fish and terminal help'
+    printf '\n'
+    printf '%s\n' 'Fish / terminal help'
+    printf '%s\n' --------------------
+    printf '%s\n' 'Vi mode in fish'
+    printf '%s\n' '  Esc          normal mode'
+    printf '%s\n' '  i / a / A    back to insert mode'
+    printf '%s\n' '  h j k l      move around command/history'
+    printf '%s\n' '  b / w / e    move by words'
+    printf '%s\n' '  0 / $        start/end of command'
+    printf '%s\n' '  cw / dw / dd edit/delete word or line'
+    printf '%s\n' '  u / Ctrl-r   undo/redo'
+    printf '%s\n' ''
+    printf '%s\n' 'Fish keys'
+    printf '%s\n' '  Tab          complete'
+    printf '%s\n' '  Ctrl-s       search inside completion pager'
+    printf '%s\n' '  Ctrl-r       history search'
+    printf '%s\n' '  Alt-e        edit current command in $EDITOR'
+    printf '%s\n' '  Ctrl-c       clear commandline'
+    printf '%s\n' ''
+    printf '%s\n' 'Terminal panes/windows'
+    printf '%s\n' '  kitty: Ctrl+Shift+Enter  new window'
+    printf '%s\n' '  kitty: Ctrl+Shift+] / [  next/previous window'
+    printf '%s\n' '  kitty: Ctrl+Shift+} / {  same keys, shifted labels'
+    printf '%s\n' '  kitty: Ctrl+Shift+T      new tab'
+    printf '%s\n' ''
+    printf '%s\n' 'Terminal output'
+    printf '%s\n' '  Ctrl+Alt+L   delete last command and its output in kitty'
+    printf '%s\n' '  Ctrl+Alt+Y   copy last command output in kitty'
+    printf '%s\n' '  Ctrl+Shift+H browse full scrollback in nvim, blank runs collapsed'
+    printf '%s\n' '  Ctrl+Shift+G browse last command output in nvim, blank runs collapsed'
+    printf '%s\n' '  Ctrl+Shift+Z previous shell prompt'
+    printf '%s\n' '  Ctrl+Shift+X next shell prompt'
+    printf '%s\n' '  clearback    clear screen and scrollback'
+    printf '%s\n' '  copylast     same from shell, needs kitty remote control'
+    printf '%s\n' ''
+    printf '%s\n' 'Custom help'
+    printf '%s\n' '  Esc Space ?  this menu'
+    printf '%s\n' '  Esc Space L  local tools: git, vpn, yazi, dotfiles'
+    printf '\n'
+
+    if status is-interactive
+        commandline -f repaint
+    end
+
+    return 0
+end

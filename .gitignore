@@ -1,6 +1,7 @@
 .DS_Store
 *.swp
 *~
+nvim.log
 
 # Backups created by scripts/install.sh
 .dotfiles-backup-*
@@ -16,7 +17,6 @@
 
 # fish may leave temporary universal-variable files during writes.
 fish/.config/fish/fish_variables*
-!fish/.config/fish/fish_variables
 
 # qutebrowser writes machine/browser state here.
 qutebrowser/.config/qutebrowser/autoconfig.yml

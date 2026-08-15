@@ -1,0 +1,9 @@
+[terminal_images]
+enabled = true
+root = "~/.terminal-images"
+mode = "selected"
+selected_dirs = ["normal"]
+recursive = true
+
+[vpn]
+command = "vpn"

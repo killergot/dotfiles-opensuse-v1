@@ -13,9 +13,9 @@ scrolloff = 8
 [preview]
 wrap = "yes"
 tab_size = 2
-max_width = 1600
-max_height = 2200
-image_delay = 30
+max_width = 900
+max_height = 1200
+image_delay = 100
 image_filter = "lanczos3"
 image_quality = 80
 

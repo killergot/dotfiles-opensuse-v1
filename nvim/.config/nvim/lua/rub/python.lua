@@ -95,7 +95,7 @@ local function pytest_fallback_command(target)
   )
 
   return table.concat({
-    "uv run pytest" .. target_arg,
+    "uv run pytest -vv" .. target_arg,
     "status=$?",
     'case "$status" in',
     "  126|127)",

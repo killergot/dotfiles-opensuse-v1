@@ -40,30 +40,44 @@ local function open_help_menu(title, lines)
   vim.keymap.set("n", "<Esc>", close, { buffer = buf, nowait = true, desc = "Close help" })
 end
 
-local function open_lsp_help()
-  open_help_menu("LSP help", {
-    "LSP: навигация и действия",
-    "",
-    "gd          definition: перейти к определению",
-    "gD          declaration: перейти к объявлению",
-    "gi          implementation: перейти к реализации",
-    "gr          references: найти использования",
-    "K           hover: документация под курсором",
-    "<leader>rn rename symbol",
-    "<leader>ca code action / quick fix",
-    "<leader>ds document symbols",
-    "<leader>f  format file через LSP",
-    "",
-    "Diagnostics",
-    "<leader>e  показать ошибку под курсором",
-    "]d / [d     следующая / предыдущая diagnostic",
-    "<leader>q  diagnostics в location list",
-    "",
-    "Completion",
-    "<C-Space>  вручную открыть completion",
-    "<C-n>/<C-p> выбрать следующий / предыдущий пункт",
-    "<C-y>      подтвердить выбранный пункт",
-    "",
+local common_lsp_lines = {
+  "LSP: навигация и действия",
+  "",
+  "gd          definition: перейти к определению",
+  "gD          declaration: перейти к объявлению",
+  "gi          implementation: перейти к реализации",
+  "gr          references: найти использования",
+  "gy          type definition: перейти к определению типа",
+  "K           hover: документация под курсором",
+  "<C-k>       signature help: подсказка аргументов",
+  "<leader>rn rename symbol",
+  "<leader>ca code action / quick fix",
+  "<leader>ds document symbols",
+  "<leader>ws workspace symbols",
+  "<leader>ci incoming calls",
+  "<leader>co outgoing calls",
+  "<leader>f  format file через LSP",
+  "",
+  "Diagnostics",
+  "<leader>e  показать ошибку под курсором",
+  "]d / [d     следующая / предыдущая diagnostic",
+  "<leader>q  diagnostics в location list",
+  "",
+  "Comments",
+  "gcc         добавить / убрать comment на текущей строке",
+  "gc{motion}  добавить / убрать comment по motion, например gcap",
+  "visual gc   добавить / убрать comment в выделении",
+  "псс / пс     то же самое на русской раскладке",
+  "",
+  "Completion",
+  "<C-Space>  вручную открыть completion",
+  "<C-n>/<C-p> выбрать следующий / предыдущий пункт",
+  "<C-y>      подтвердить выбранный пункт",
+  "",
+}
+
+local language_lsp_help = {
+  python = {
     "Python pytest",
     "<leader>ta pytest all tests",
     "<leader>tf pytest current file",
@@ -87,12 +101,82 @@ local function open_lsp_help()
     "<leader>dt debug nearest pytest test",
     "<leader>dC debug pytest class",
     "",
+  },
+  c = {
+    "C / C++",
+    "LSP server: clangd",
+    "Подсветка: syntax + Tree-sitter при наличии parser + clangd semantic tokens",
+    "<leader>f  format через clangd или clang-format",
+    "<leader>dp insert printf debug print с __func__ для слова под курсором",
+    "visual <leader>dp insert printf debug print с __func__ для выделения",
+    "<leader>df insert printf debug print с выбором format specifier",
+    "<leader>dt insert tagged trace A1/B1 + __func__ и перенумеровать traces в функции",
+    "<leader>dP remove C/C++ debug prints from file",
+    "",
+    "Для Pintos лучше добавить compile_commands.json, compile_flags.txt или .clangd",
+    "в корень проекта, чтобы clangd видел include paths и compiler flags.",
+    "",
+  },
+  cpp = {
+    "C / C++",
+    "LSP server: clangd",
+    "Подсветка: syntax + Tree-sitter при наличии parser + clangd semantic tokens",
+    "<leader>f  format через clangd или clang-format",
+    "<leader>dp insert std::cerr debug print с __func__ для слова под курсором",
+    "visual <leader>dp insert std::cerr debug print с __func__ для выделения",
+    "<leader>dt insert tagged trace A1/B1 + __func__ и перенумеровать traces в функции",
+    "<leader>dP remove C/C++ debug prints from file",
+    "",
+    "Для проектов без compile_commands.json можно добавить compile_flags.txt",
+    "или .clangd в корень проекта.",
+    "",
+  },
+  make = {
+    "Makefile",
+    "Standalone GNU Make LSP в системе не найден; используются Makefile-aware команды.",
+    "gd          перейти к target / variable definition",
+    "gr          найти references в текущем Makefile",
+    "K           hover по target / variable",
+    "<leader>ds список targets в quickfix",
+    "<leader>f  trim trailing whitespace, не трогает tab indentation",
+    "<leader>mc make --dry-run для default target",
+    "<leader>mt make --dry-run для target над курсором",
+    "<leader>mT make --dry-run для target из prompt",
+    "",
+    "Для Makefile важны настоящие tab в recipe-строках:",
+    "буфер автоматически получает noexpandtab, tabstop=8, shiftwidth=8.",
+    "",
+  },
+}
+
+language_lsp_help.objc = language_lsp_help.c
+language_lsp_help.objcpp = language_lsp_help.cpp
+language_lsp_help.cuda = language_lsp_help.cpp
+
+local function joined_lines(...)
+  local result = {}
+
+  for _, lines in ipairs({ ... }) do
+    for _, line in ipairs(lines) do
+      table.insert(result, line)
+    end
+  end
+
+  return result
+end
+
+local function open_lsp_help()
+  local filetype = vim.bo.filetype
+  local language_lines = language_lsp_help[filetype] or {}
+  local title = language_lsp_help[filetype] and ("LSP / " .. filetype .. " help") or "LSP / editing help"
+
+  open_help_menu(title, joined_lines(common_lsp_lines, language_lines, {
     "Проверка состояния",
     ":checkhealth vim.lsp",
     ":lua vim.print(vim.lsp.get_clients({bufnr=0}))",
     "",
     "q или Esc закрыть это окно",
-  })
+  }))
 end
 
 local function open_vim_help()
@@ -144,6 +228,6 @@ local function open_vim_help()
 end
 
 vim.keymap.set("n", "<leader>?", open_vim_help, { desc = "Show Vim help" })
-vim.keymap.set("n", "<leader>L", open_lsp_help, { desc = "Show LSP help" })
+vim.keymap.set("n", "<leader>L", open_lsp_help, { desc = "Show LSP/editing help" })
 vim.api.nvim_create_user_command("VimHelpMenu", open_vim_help, {})
 vim.api.nvim_create_user_command("LspHelpMenu", open_lsp_help, {})

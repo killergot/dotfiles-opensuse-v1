@@ -1,0 +1,75 @@
+#!/usr/bin/env sh
+set -eu
+
+target_line=${1:-0}
+case "$target_line" in
+    '' | *[!0-9]*)
+        target_line=0
+        ;;
+esac
+
+tmp_file=$(mktemp -t kitty-scrollback.XXXXXX)
+line_file=$(mktemp -t kitty-scrollback-line.XXXXXX)
+trap 'rm -f "$tmp_file" "$line_file"' EXIT HUP INT TERM
+
+perl -e '
+    my ($target_line, $line_file) = @ARGV;
+    my $blank = 0;
+    my $kept_lines = 0;
+    my $mapped_line = 0;
+
+    while (<STDIN>) {
+        my $visible = $_;
+        $visible =~ s/\e\[[0-?]*[ -\/]*[@-~]//g;
+        $visible =~ s/\e\][^\a]*(?:\a|\e\\)//g;
+
+        if ($visible =~ /^\s*$/) {
+            if ($blank) {
+                next;
+            } else {
+                $blank = 1;
+            }
+        } else {
+            $blank = 0;
+        }
+
+        ++$kept_lines;
+        if (!$mapped_line && $target_line && $. >= $target_line) {
+            $mapped_line = $kept_lines;
+        }
+
+        print;
+    }
+
+    $mapped_line ||= $target_line ? $kept_lines : 1;
+    $mapped_line = 1 if $mapped_line < 1;
+
+    open my $fh, ">", $line_file or die "cannot write $line_file: $!";
+    print {$fh} $mapped_line;
+    close $fh;
+' "$target_line" "$line_file" >"$tmp_file"
+
+mapped_line=$(cat "$line_file")
+line_count=$(wc -l <"$tmp_file")
+screen_lines=${LINES:-0}
+
+case "$screen_lines" in
+    '' | *[!0-9]* | 0)
+        screen_lines=$(tput lines 2>/dev/null || printf '%s\n' 24)
+        ;;
+esac
+
+if [ "$line_count" -gt "$screen_lines" ]; then
+    mapped_line=$line_count
+    KITTY_SCROLLBACK_SCROLL='normal! zb'
+else
+    KITTY_SCROLLBACK_SCROLL='normal! zt'
+fi
+
+export KITTY_SCROLLBACK_LINE=$mapped_line
+export KITTY_SCROLLBACK_SCROLL
+
+nvim \
+    --cmd 'set eventignore=FileType' \
+    +'luafile /home/rub/.config/kitty/scrollback.lua' \
+    "$tmp_file"

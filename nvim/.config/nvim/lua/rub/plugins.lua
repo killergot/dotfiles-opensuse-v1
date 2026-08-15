@@ -1,5 +1,10 @@
 local M = {}
 
+local yazi_specs = {
+  { src = "https://github.com/nvim-lua/plenary.nvim", name = "plenary.nvim" },
+  { src = "https://github.com/mikavilpas/yazi.nvim", name = "yazi.nvim" },
+}
+
 local dap_specs = {
   { src = "https://codeberg.org/mfussenegger/nvim-dap", name = "nvim-dap" },
   { src = "https://github.com/mfussenegger/nvim-dap-python", name = "nvim-dap-python" },
@@ -7,7 +12,32 @@ local dap_specs = {
   { src = "https://github.com/rcarriga/nvim-dap-ui", name = "nvim-dap-ui" },
 }
 
+local yazi_loaded = false
 local dap_loaded = false
+
+function M.ensure_yazi()
+  if yazi_loaded then
+    return true
+  end
+
+  if not vim.pack then
+    vim.notify("vim.pack is not available; yazi.nvim cannot be loaded", vim.log.levels.WARN)
+    return false
+  end
+
+  local ok, err = pcall(vim.pack.add, yazi_specs, {
+    confirm = false,
+    load = true,
+  })
+
+  if not ok then
+    vim.notify("yazi.nvim is not available: " .. tostring(err), vim.log.levels.WARN)
+    return false
+  end
+
+  yazi_loaded = true
+  return true
+end
 
 function M.ensure_dap()
   if dap_loaded then

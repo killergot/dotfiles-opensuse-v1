@@ -1,0 +1,12 @@
+@define-color theme_text #ffeaf3;
+@define-color theme_window_text #fff3f8;
+@define-color theme_bar_bg rgba(42, 24, 35, 0.96);
+@define-color theme_bar_border rgba(255, 143, 189, 0.42);
+@define-color theme_workspace #ffd3e5;
+@define-color theme_workspace_active #b9f7df;
+@define-color theme_workspace_active_bg rgba(255, 143, 189, 0.24);
+@define-color theme_urgent #ff7aa9;
+@define-color theme_warning #ffd166;
+@define-color theme_critical #ff5f8f;
+@define-color theme_success #9af4d2;
+@define-color theme_disabled rgba(255, 234, 243, 0.46);

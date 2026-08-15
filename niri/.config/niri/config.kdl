@@ -5,6 +5,7 @@
 
 spawn-at-startup "wl-paste" "--type" "text" "--watch" "cliphist" "-min-store-length" "2" "store"
 spawn-at-startup "wl-paste" "--type" "image" "--watch" "cliphist" "store"
+spawn-at-startup "/home/rub/.local/bin/sound-mixer-follow-workspace"
 
 cursor {
     xcursor-theme "Capitaine Cursors (Gruvbox) - White"
@@ -119,6 +120,7 @@ input {
 layout {
     // Set gaps around windows in logical pixels.
     gaps 16
+    background-color "#b7f4dc"
 
     // When to center a column when changing focus, options are:
     // - "never", default behavior, focusing an off-screen column will keep at the left
@@ -166,7 +168,7 @@ layout {
         // off
 
         // How many logical pixels the ring extends out from the windows.
-        width 4
+        width 8
 
         // Colors can be set in a variety of ways:
         // - CSS named colors: "red"
@@ -174,13 +176,13 @@ layout {
         // - CSS-like notation: "rgb(255, 127, 0)", rgba(), hsl() and a few others.
 
         // Color of the ring on the active monitor.
-        active-color "#7fc8ff"
+        active-color "#ff79b0"
 
         // Color of the ring on inactive monitors.
         //
         // The focus ring only draws around the active window, so the only place
         // where you can see its inactive-color is on other monitors.
-        inactive-color "#505050"
+        inactive-color "#7fc7ad"
 
         // You can also use gradients. They take precedence over solid colors.
         // Gradients are rendered the same as CSS linear-gradient(angle, from, to).
@@ -269,6 +271,8 @@ layout {
     }
 }
 
+include "theme.kdl"
+
 // Add lines like this to spawn processes at startup.
 // Note that running niri as a session supports xdg-desktop-autostart,
 // which may be more convenient to use.
@@ -334,6 +338,13 @@ window-rule {
     open-floating true
 }
 
+window-rule {
+    match app-id="sound-mixer-popup"
+    open-floating true
+    open-focused false
+    default-floating-position x=12 y=12 relative-to="top-right"
+}
+
 // Example: block out two password managers from screen capture.
 // (This example rule is commented out with a "/-" in front.)
 /-window-rule {
@@ -382,10 +393,10 @@ binds {
     // The allow-when-locked=true property makes them work even when the session is locked.
     // Using spawn-sh allows to pass multiple arguments together with the command.
     // "-l 1.0" limits the volume to 100%.
-    XF86AudioRaiseVolume allow-when-locked=true { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.1+ -l 1.0"; }
-    XF86AudioLowerVolume allow-when-locked=true { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.1-"; }
-    XF86AudioMute        allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"; }
-    XF86AudioMicMute     allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"; }
+    XF86AudioRaiseVolume allow-when-locked=true { spawn "/home/rub/.local/bin/sound-volume" "up"; }
+    XF86AudioLowerVolume allow-when-locked=true { spawn "/home/rub/.local/bin/sound-volume" "down"; }
+    XF86AudioMute        allow-when-locked=true { spawn "/home/rub/.local/bin/sound-volume" "mute"; }
+    XF86AudioMicMute     allow-when-locked=true { spawn "/home/rub/.local/bin/sound-volume" "mic-mute"; }
 
     // Example media keys mapping using playerctl.
     // This will work with any MPRIS-enabled media player.

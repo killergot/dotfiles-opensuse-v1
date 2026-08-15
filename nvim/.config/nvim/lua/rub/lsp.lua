@@ -23,6 +23,7 @@ vim.api.nvim_create_autocmd({ "BufRead", "BufNewFile" }, {
 })
 
 for _, server in ipairs({
+  "clangd",
   "pyright",
   "ruff",
   "dockerls",
@@ -61,10 +62,15 @@ vim.api.nvim_create_autocmd("LspAttach", {
     map("n", "gD", vim.lsp.buf.declaration, "Go to declaration")
     map("n", "gi", vim.lsp.buf.implementation, "Go to implementation")
     map("n", "gr", vim.lsp.buf.references, "Find references")
+    map("n", "gy", vim.lsp.buf.type_definition, "Go to type definition")
     map("n", "K", vim.lsp.buf.hover, "Hover documentation")
+    map({ "n", "i" }, "<C-k>", vim.lsp.buf.signature_help, "Signature help")
     map("n", "<leader>rn", vim.lsp.buf.rename, "Rename symbol")
     map("n", "<leader>ca", vim.lsp.buf.code_action, "Code action")
     map("n", "<leader>ds", vim.lsp.buf.document_symbol, "Document symbols")
+    map("n", "<leader>ws", vim.lsp.buf.workspace_symbol, "Workspace symbols")
+    map("n", "<leader>ci", vim.lsp.buf.incoming_calls, "Incoming calls")
+    map("n", "<leader>co", vim.lsp.buf.outgoing_calls, "Outgoing calls")
     map("n", "<leader>f", function()
       vim.lsp.buf.format({ async = true })
     end, "Format file")

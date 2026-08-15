@@ -1,0 +1,49 @@
+#!/usr/bin/env sh
+set -eu
+
+screenshots_dir=${SCREENSHOTS_DIR:-"$HOME/Pictures/Screenshots"}
+file=${1:-}
+
+notify() {
+  if command -v notify-send >/dev/null 2>&1; then
+    notify-send "$@"
+  fi
+}
+
+if [ ! -d "$screenshots_dir" ]; then
+  notify "Screenshot" "No screenshot directory found: $screenshots_dir"
+  exit 1
+fi
+
+if [ -z "$file" ]; then
+  file=$(
+    find "$screenshots_dir" -maxdepth 1 -type f -name '*.png' -printf '%T@ %p\n' 2>/dev/null |
+      sort -nr |
+      sed 's/^[^ ]* //; q' || true
+  )
+fi
+
+if [ -z "$file" ] || [ ! -f "$file" ]; then
+  notify "Screenshot" "No screenshot found in $screenshots_dir"
+  exit 1
+fi
+
+if ! command -v swappy >/dev/null 2>&1; then
+  notify "Screenshot editor missing" "Install swappy to annotate screenshots"
+  exit 1
+fi
+
+if ! command -v wl-copy >/dev/null 2>&1; then
+  notify "Clipboard tool missing" "Install wl-clipboard to copy edited screenshots"
+  exit 1
+fi
+
+(
+  tmp=$(mktemp --suffix=.png)
+  trap 'rm -f "$tmp"' EXIT
+
+  if swappy -f "$file" -o "$tmp"; then
+    wl-copy --type image/png < "$tmp"
+    notify "Screenshot copied" "Edited image is in the clipboard"
+  fi
+) &
