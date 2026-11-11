@@ -1,0 +1,796 @@
+#!/usr/bin/env python3
+import hashlib
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from dataclasses import dataclass
+
+
+SOCKET_PATH = os.path.join(tempfile.gettempdir(), f"clipboard-menu-{os.getuid()}.sock")
+STATE_DIR = os.path.expanduser("~/.local/state/clipboard-menu")
+PIN_DIR = os.path.join(STATE_DIR, "pins")
+USAGE_PATH = os.path.join(STATE_DIR, "usage.json")
+
+THUMB_W = 74
+THUMB_H = 48
+WINDOW_W = 1120
+WINDOW_H = 720
+BOTTOM_MARGIN = 18
+PIN_AFTER_USES = 2
+PREVIEW_WIDTH = "120"
+
+IMAGE_MIME = {
+    "png": "image/png",
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+    "gif": "image/gif",
+    "webp": "image/webp",
+    "bmp": "image/bmp",
+    "tiff": "image/tiff",
+    "tif": "image/tiff",
+}
+
+Gdk = None
+GdkPixbuf = None
+GLib = None
+Gtk = None
+Pango = None
+
+
+@dataclass
+class ClipboardItem:
+    raw: str | None
+    ident: str
+    preview: str
+    is_binary: bool
+    image_format: str | None
+    dimensions: str | None
+    size: str | None
+    source: str = "cliphist"
+    content_hash: str | None = None
+    uses: int = 0
+    thumb_path: str | None = None
+
+
+def run(command, *, input_bytes=None):
+    return subprocess.run(
+        command,
+        input=input_bytes,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+
+
+def ensure_state_dirs():
+    os.makedirs(PIN_DIR, mode=0o700, exist_ok=True)
+
+
+def read_json(path, default):
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            return json.load(handle)
+    except (OSError, json.JSONDecodeError):
+        return default
+
+
+def write_json(path, data):
+    ensure_state_dirs()
+    tmp = f"{path}.tmp"
+    with open(tmp, "w", encoding="utf-8") as handle:
+        json.dump(data, handle, ensure_ascii=False, indent=2, sort_keys=True)
+    os.replace(tmp, path)
+
+
+def load_usage():
+    data = read_json(USAGE_PATH, {})
+    return data if isinstance(data, dict) else {}
+
+
+def parse_item(raw, ident, preview):
+    is_binary = preview.startswith("[[ binary data")
+    image_format = None
+    dimensions = None
+    size = None
+
+    match = re.match(
+        r"\[\[ binary data\s+(.+?)\s+([A-Za-z0-9]+)\s+([0-9]+x[0-9]+)\s*\]\]",
+        preview,
+    )
+    if match:
+        size = match.group(1)
+        image_format = match.group(2).lower()
+        dimensions = match.group(3)
+
+    return ClipboardItem(raw, ident, preview, is_binary, image_format, dimensions, size)
+
+
+def load_cliphist_items():
+    result = run(["cliphist", "-preview-width", PREVIEW_WIDTH, "list"])
+    if result.returncode != 0:
+        return []
+
+    items = []
+    for line in result.stdout.decode("utf-8", "replace").splitlines():
+        if not line.strip():
+            continue
+        ident, preview = (line.split("\t", 1) + [""])[:2] if "\t" in line else ("", line)
+        items.append(parse_item(line, ident, preview))
+    return items
+
+
+def decode_item(item):
+    if item.source == "pin" and item.content_hash:
+        try:
+            with open(pin_payload_path(item.content_hash), "rb") as handle:
+                return handle.read()
+        except OSError:
+            return None
+
+    if not item.raw:
+        return None
+
+    result = run(["cliphist", "decode"], input_bytes=(item.raw + "\n").encode("utf-8"))
+    if result.returncode != 0:
+        return None
+    return result.stdout
+
+
+def pin_payload_path(content_hash):
+    return os.path.join(PIN_DIR, f"{content_hash}.bin")
+
+
+def pin_meta_path(content_hash):
+    return os.path.join(PIN_DIR, f"{content_hash}.json")
+
+
+def load_pinned_items():
+    ensure_state_dirs()
+    items = []
+
+    try:
+        names = os.listdir(PIN_DIR)
+    except OSError:
+        return items
+
+    for name in sorted(names):
+        if not name.endswith(".json"):
+            continue
+
+        meta = read_json(os.path.join(PIN_DIR, name), None)
+        if not isinstance(meta, dict):
+            continue
+
+        content_hash = meta.get("hash")
+        if not content_hash or not os.path.exists(pin_payload_path(content_hash)):
+            continue
+
+        items.append(
+            ClipboardItem(
+                raw=meta.get("raw"),
+                ident="pin",
+                preview=meta.get("preview", "Pinned clipboard item"),
+                is_binary=bool(meta.get("is_binary")),
+                image_format=meta.get("image_format"),
+                dimensions=meta.get("dimensions"),
+                size=meta.get("size"),
+                source="pin",
+                content_hash=content_hash,
+                uses=int(meta.get("uses", 0) or 0),
+            )
+        )
+
+    items.sort(key=lambda item: item.uses, reverse=True)
+    return items
+
+
+def load_all_items():
+    live_items = load_cliphist_items()
+    live_raw = {item.raw for item in live_items if item.raw}
+    pinned_items = [item for item in load_pinned_items() if item.raw not in live_raw]
+    return pinned_items + live_items
+
+
+def cache_dir():
+    base = os.path.join(tempfile.gettempdir(), f"clipboard-menu-thumbs-{os.getuid()}")
+    os.makedirs(base, mode=0o700, exist_ok=True)
+    return base
+
+
+def ensure_thumb(item):
+    if item.thumb_path or not item.image_format:
+        return item.thumb_path
+
+    key_source = item.content_hash or item.raw or item.preview
+    key = hashlib.sha256(key_source.encode("utf-8", "replace")).hexdigest()[:20]
+    suffix = "jpg" if item.image_format == "jpeg" else item.image_format
+    path = os.path.join(cache_dir(), f"{item.ident}-{key}.{suffix}")
+
+    if not os.path.exists(path):
+        data = decode_item(item)
+        if not data:
+            return None
+        with open(path, "wb") as handle:
+            handle.write(data)
+
+    item.thumb_path = path
+    return path
+
+
+def mime_for(item):
+    return IMAGE_MIME.get(item.image_format or "")
+
+
+def register_use(item, data):
+    content_hash = hashlib.sha256(data).hexdigest()
+    usage = load_usage()
+    record = usage.get(content_hash, {})
+    uses = int(record.get("uses", 0) or 0) + 1
+
+    record.update(
+        {
+            "uses": uses,
+            "last_used": int(time.time()),
+            "preview": item.preview,
+            "raw": item.raw,
+            "is_binary": item.is_binary,
+            "image_format": item.image_format,
+            "dimensions": item.dimensions,
+            "size": item.size,
+        }
+    )
+    usage[content_hash] = record
+    write_json(USAGE_PATH, usage)
+
+    item.content_hash = content_hash
+    item.uses = uses
+    if uses >= PIN_AFTER_USES:
+        pin_item(item, content_hash, data, uses)
+
+
+def pin_item(item, content_hash, data, uses):
+    ensure_state_dirs()
+    payload_path = pin_payload_path(content_hash)
+    if not os.path.exists(payload_path):
+        with open(payload_path, "wb") as handle:
+            handle.write(data)
+
+    write_json(
+        pin_meta_path(content_hash),
+        {
+            "hash": content_hash,
+            "uses": uses,
+            "last_used": int(time.time()),
+            "preview": item.preview,
+            "raw": item.raw,
+            "is_binary": item.is_binary,
+            "image_format": item.image_format,
+            "dimensions": item.dimensions,
+            "size": item.size,
+            "mime": mime_for(item),
+        },
+    )
+
+
+def copy_item(item):
+    data = decode_item(item)
+    if data is None:
+        return False
+
+    command = ["wl-copy"]
+    mime = mime_for(item)
+    if mime:
+        command.extend(["--type", mime])
+
+    result = run(command, input_bytes=data)
+    if result.returncode == 0:
+        register_use(item, data)
+        return True
+    return False
+
+
+def import_gtk():
+    global Gdk, GdkPixbuf, GLib, Gtk, Pango
+
+    if Gtk is not None:
+        return
+
+    import gi
+
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("Gdk", "3.0")
+    gi.require_version("GdkPixbuf", "2.0")
+    from gi.repository import Gdk as _Gdk
+    from gi.repository import GdkPixbuf as _GdkPixbuf
+    from gi.repository import GLib as _GLib
+    from gi.repository import Gtk as _Gtk
+    from gi.repository import Pango as _Pango
+
+    Gdk = _Gdk
+    GdkPixbuf = _GdkPixbuf
+    GLib = _GLib
+    Gtk = _Gtk
+    Pango = _Pango
+
+
+class ClipboardWindow:
+    def __init__(self):
+        self.window = Gtk.Window(title="Clipboard")
+        self.window.set_default_size(WINDOW_W, WINDOW_H)
+        self.window.set_position(Gtk.WindowPosition.NONE)
+        self.window.set_border_width(0)
+        self.window.set_resizable(False)
+        self.window.set_decorated(False)
+        self.window.set_keep_above(True)
+        self.window.set_skip_taskbar_hint(True)
+        self.window.set_skip_pager_hint(True)
+        self.window.set_type_hint(Gdk.WindowTypeHint.UTILITY)
+
+        self.items = []
+        self.rows = []
+        self.pending_thumbs = []
+        self.raw_signature = None
+        self.refresh_running = False
+
+        self.window.connect("key-press-event", self.on_key_press)
+        self.window.connect("delete-event", self.hide_window)
+
+        self.add_css()
+        self.build()
+        self.replace_items([])
+        self.refresh_in_background()
+
+    def add_css(self):
+        provider = Gtk.CssProvider()
+        provider.load_from_data(
+            b"""
+            window {
+              background: #191918;
+              color: #f0eee9;
+              border: 1px solid #39362f;
+              border-radius: 10px;
+            }
+            .root { padding: 10px; }
+            .search {
+              min-height: 34px;
+              padding: 0 10px;
+              border: 1px solid #383632;
+              border-radius: 7px;
+              background: #22211f;
+              color: #f0eee9;
+              font-size: 14px;
+            }
+            .list { background: transparent; }
+            row {
+              border-radius: 6px;
+              margin: 2px 0;
+              background: transparent;
+              border: 1px solid transparent;
+            }
+            row:selected { background: #3a3328; border-color: #8c6f45; }
+            .item { padding: 5px 7px; }
+            .thumb {
+              min-width: 74px;
+              min-height: 48px;
+              border-radius: 5px;
+              background: #111111;
+              border: 1px solid #3a3833;
+            }
+            .text-thumb {
+              min-width: 74px;
+              min-height: 48px;
+              border-radius: 5px;
+              background: #282724;
+              color: #aaa49a;
+              border: 1px solid #3a3833;
+              font-size: 11px;
+            }
+            .title { color: #f4f0e8; font-size: 13px; }
+            .meta { color: #a9a298; font-size: 12px; }
+            .empty { color: #a9a298; font-size: 14px; padding: 28px; }
+            """
+        )
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(),
+            provider,
+            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
+        )
+
+    def build(self):
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        root.get_style_context().add_class("root")
+        self.window.add(root)
+
+        self.search = Gtk.SearchEntry()
+        self.search.set_placeholder_text("Search clipboard")
+        self.search.get_style_context().add_class("search")
+        self.search.connect("search-changed", self.filter_rows)
+        self.search.connect("key-press-event", self.on_search_key_press)
+        root.pack_start(self.search, False, False, 0)
+
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroller.set_shadow_type(Gtk.ShadowType.NONE)
+        root.pack_start(scroller, True, True, 0)
+
+        self.listbox = Gtk.ListBox()
+        self.listbox.get_style_context().add_class("list")
+        self.listbox.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        self.listbox.connect("row-activated", self.activate_row)
+        scroller.add(self.listbox)
+
+    def signature_for(self, items):
+        return "\n".join(item.raw or f"pin:{item.content_hash}" for item in items)
+
+    def clear_rows(self):
+        for child in list(self.listbox.get_children()):
+            self.listbox.remove(child)
+        self.rows = []
+        self.pending_thumbs = []
+
+    def replace_items(self, items):
+        signature = self.signature_for(items)
+        if signature == self.raw_signature:
+            return
+
+        was_visible = self.window.get_visible()
+        self.items = items
+        self.raw_signature = signature
+        self.clear_rows()
+
+        if not self.items:
+            label = Gtk.Label(label="Clipboard history is empty")
+            label.get_style_context().add_class("empty")
+            self.listbox.add(label)
+            if was_visible:
+                self.window.show_all()
+            return
+
+        for item in self.items:
+            row = Gtk.ListBoxRow()
+            row.item = item
+            row.search_text = f"{item.preview} {item.dimensions or ''} {item.image_format or ''}".lower()
+            row.add(self.build_row(item))
+            self.rows.append(row)
+            self.listbox.add(row)
+
+        if was_visible:
+            self.window.show_all()
+        first = self.rows[0] if self.rows else None
+        if first:
+            self.listbox.select_row(first)
+        self.queue_thumb_loading()
+        self.filter_rows(self.search)
+
+    def build_row(self, item):
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=9)
+        box.get_style_context().add_class("item")
+
+        if item.image_format:
+            thumb = Gtk.EventBox()
+            thumb.get_style_context().add_class("thumb")
+            image = Gtk.Image()
+            image.set_pixel_size(28)
+            image.set_from_icon_name("image-x-generic", Gtk.IconSize.DIALOG)
+            thumb.add(image)
+            box.pack_start(thumb, False, False, 0)
+            self.pending_thumbs.append((item, image))
+        else:
+            thumb = Gtk.Label(label="PIN" if item.source == "pin" else "TEXT")
+            if item.is_binary:
+                thumb.set_text("DATA")
+            thumb.set_xalign(0.5)
+            thumb.set_yalign(0.5)
+            thumb.get_style_context().add_class("text-thumb")
+            box.pack_start(thumb, False, False, 0)
+
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+        title = Gtk.Label(label=self.title_for(item))
+        title.set_xalign(0)
+        title.set_line_wrap(True)
+        title.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        title.set_max_width_chars(58)
+        title.get_style_context().add_class("title")
+
+        meta = Gtk.Label(label=self.meta_for(item))
+        meta.set_xalign(0)
+        meta.get_style_context().add_class("meta")
+
+        text.pack_start(title, True, True, 0)
+        text.pack_start(meta, False, False, 0)
+        box.pack_start(text, True, True, 0)
+        return box
+
+    def title_for(self, item):
+        if item.image_format:
+            return f"Image {item.image_format.upper()}"
+        if item.is_binary:
+            return item.preview
+        text = item.preview.replace("\n", " ").strip()
+        return text if len(text) <= 130 else text[:127] + "..."
+
+    def meta_for(self, item):
+        parts = []
+        if item.source == "pin":
+            parts.append("pinned")
+        elif item.ident:
+            parts.append(f"#{item.ident}")
+        if item.uses:
+            parts.append(f"used {item.uses}x")
+        if item.dimensions:
+            parts.append(item.dimensions)
+        if item.size:
+            parts.append(item.size)
+        if item.is_binary and not item.image_format:
+            parts.append("binary data")
+        return "  /  ".join(parts)
+
+    def queue_thumb_loading(self):
+        for index, (item, image) in enumerate(self.pending_thumbs[:80]):
+            GLib.timeout_add(15 + index * 20, self.load_thumb_async, item, image)
+
+    def load_thumb_async(self, item, image):
+        def worker():
+            path = ensure_thumb(item)
+            if not path:
+                return
+            try:
+                pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, THUMB_W, THUMB_H, True)
+            except GLib.Error:
+                return
+            GLib.idle_add(self.apply_thumb, image, pixbuf)
+
+        threading.Thread(target=worker, daemon=True).start()
+        return False
+
+    def apply_thumb(self, image, pixbuf):
+        image.set_from_pixbuf(pixbuf)
+        return False
+
+    def filter_rows(self, entry):
+        query = entry.get_text().strip().lower()
+        first_visible = None
+        for row in self.rows:
+            visible = not query or query in row.search_text
+            row.set_visible(visible)
+            if visible and first_visible is None:
+                first_visible = row
+        if first_visible:
+            self.listbox.select_row(first_visible)
+
+    def show_menu(self):
+        self.search.set_text("")
+        self.position_at_bottom()
+        self.window.show_all()
+        self.window.present()
+        self.search.grab_focus()
+        self.refresh_in_background()
+
+    def position_at_bottom(self):
+        screen = self.window.get_screen() or Gdk.Screen.get_default()
+        if screen is None:
+            return
+
+        display = Gdk.Display.get_default()
+        seat = display.get_default_seat() if display else None
+        pointer = seat.get_pointer() if seat else None
+        if pointer:
+            _screen, pointer_x, pointer_y = pointer.get_position()
+            monitor = screen.get_monitor_at_point(pointer_x, pointer_y)
+        else:
+            monitor = screen.get_primary_monitor()
+
+        area = screen.get_monitor_workarea(monitor)
+        width = min(WINDOW_W, max(320, area.width - 24))
+        height = min(WINDOW_H, max(260, area.height - BOTTOM_MARGIN - 24))
+        x = area.x + (area.width - width) // 2
+        y = area.y + area.height - height - BOTTOM_MARGIN
+
+        self.window.resize(width, height)
+        self.window.move(x, y)
+
+    def hide_window(self, *_args):
+        self.window.hide()
+        return True
+
+    def refresh_in_background(self):
+        if self.refresh_running:
+            return
+        self.refresh_running = True
+
+        def worker():
+            items = load_all_items()
+            GLib.idle_add(self.finish_refresh, items)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def finish_refresh(self, items):
+        self.refresh_running = False
+        self.replace_items(items)
+        return False
+
+    def activate_row(self, _listbox, row):
+        if row and hasattr(row, "item") and copy_item(row.item):
+            self.hide_window()
+            self.refresh_in_background()
+
+    def on_search_key_press(self, _widget, event):
+        key = Gdk.keyval_name(event.keyval)
+        if key in ("Down", "Tab"):
+            self.move_selection(1)
+            return True
+        if key == "Up":
+            self.move_selection(-1)
+            return True
+        if key in ("Return", "KP_Enter"):
+            self.activate_row(self.listbox, self.listbox.get_selected_row())
+            return True
+        return False
+
+    def on_key_press(self, _widget, event):
+        key = Gdk.keyval_name(event.keyval)
+        if key == "Escape":
+            self.hide_window()
+            return True
+        if key in ("Down", "Tab"):
+            self.move_selection(1)
+            self.search.grab_focus()
+            return True
+        if key == "Up":
+            self.move_selection(-1)
+            self.search.grab_focus()
+            return True
+        if key in ("Return", "KP_Enter"):
+            self.activate_row(self.listbox, self.listbox.get_selected_row())
+            return True
+        if self.should_redirect_to_search(event):
+            self.search.grab_focus()
+            self.search.emit("key-press-event", event)
+            return True
+        return False
+
+    def should_redirect_to_search(self, event):
+        if self.search.is_focus():
+            return False
+
+        state = event.state & Gtk.accelerator_get_default_mod_mask()
+        if state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.MOD1_MASK):
+            return False
+
+        text = event.string or ""
+        return bool(text and text.isprintable())
+
+    def move_selection(self, delta):
+        visible_rows = [row for row in self.rows if row.get_visible()]
+        if not visible_rows:
+            return
+        selected = self.listbox.get_selected_row()
+        try:
+            index = visible_rows.index(selected)
+        except ValueError:
+            index = -1 if delta > 0 else 0
+        next_row = visible_rows[max(0, min(len(visible_rows) - 1, index + delta))]
+        self.listbox.select_row(next_row)
+
+
+def socket_server(app):
+    try:
+        os.unlink(SOCKET_PATH)
+    except FileNotFoundError:
+        pass
+
+    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    server.bind(SOCKET_PATH)
+    os.chmod(SOCKET_PATH, 0o600)
+    server.listen(8)
+
+    while True:
+        conn, _addr = server.accept()
+        with conn:
+            command = conn.recv(64).decode("utf-8", "replace").strip()
+            if command == "show":
+                GLib.idle_add(app.show_menu)
+                conn.sendall(b"ok\n")
+            elif command == "ping":
+                conn.sendall(b"ok\n")
+            elif command == "quit":
+                conn.sendall(b"ok\n")
+                GLib.idle_add(Gtk.main_quit)
+                break
+            else:
+                conn.sendall(b"unknown\n")
+
+
+def run_daemon():
+    import_gtk()
+    if not Gtk.init_check()[0]:
+        print("clipboard-menu: GTK could not be initialized", file=sys.stderr)
+        return 1
+
+    ensure_state_dirs()
+    app = ClipboardWindow()
+    app.window.hide()
+
+    threading.Thread(target=socket_server, args=(app,), daemon=True).start()
+    Gtk.main()
+
+    try:
+        os.unlink(SOCKET_PATH)
+    except FileNotFoundError:
+        pass
+    return 0
+
+
+def send_command(command):
+    client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    client.settimeout(0.08)
+    try:
+        client.connect(SOCKET_PATH)
+        client.sendall(command.encode("utf-8"))
+        client.recv(64)
+        return True
+    except OSError:
+        return False
+    finally:
+        client.close()
+
+
+def start_daemon():
+    script = os.path.realpath(__file__)
+    subprocess.Popen(
+        [sys.executable, script, "--daemon"],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+
+
+def check_requirements():
+    missing = [name for name in ("cliphist", "wl-copy") if shutil_which(name) is None]
+    if missing:
+        print(f"clipboard-menu: missing {', '.join(missing)}", file=sys.stderr)
+        return False
+    return True
+
+
+def shutil_which(name):
+    for directory in os.environ.get("PATH", "").split(os.pathsep):
+        candidate = os.path.join(directory, name)
+        if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            return candidate
+    return None
+
+
+def main():
+    if "--daemon" in sys.argv:
+        if not check_requirements():
+            return 1
+        return run_daemon()
+
+    if "--quit" in sys.argv:
+        return 0 if send_command("quit") else 1
+
+    if "--ping" in sys.argv:
+        return 0 if send_command("ping") else 1
+
+    if send_command("show"):
+        return 0
+
+    start_daemon()
+    for _ in range(12):
+        time.sleep(0.025)
+        if send_command("show"):
+            return 0
+
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

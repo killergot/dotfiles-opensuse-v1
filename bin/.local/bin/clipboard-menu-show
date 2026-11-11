@@ -1,0 +1,36 @@
+#!/bin/sh
+set -eu
+
+sock=/tmp/clipboard-menu-$(id -u).sock
+
+show_menu() {
+  printf show | nc -U -w 1 -N "$sock" >/dev/null 2>&1
+}
+
+if show_menu; then
+  exit 0
+fi
+
+systemctl --user start clipboard-menu.service >/dev/null 2>&1 || true
+
+i=0
+while [ "$i" -lt 24 ]; do
+  sleep 0.025
+  if show_menu; then
+    exit 0
+  fi
+  i=$((i + 1))
+done
+
+systemctl --user restart clipboard-menu.service >/dev/null 2>&1 || true
+
+i=0
+while [ "$i" -lt 24 ]; do
+  sleep 0.025
+  if show_menu; then
+    exit 0
+  fi
+  i=$((i + 1))
+done
+
+exit 1

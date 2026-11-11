@@ -1,0 +1,13 @@
+[Unit]
+Description=Clipboard menu daemon
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/home/rub/.local/bin/clipboard-menu --daemon
+Restart=always
+RestartSec=300ms
+
+[Install]
+WantedBy=graphical-session.target
