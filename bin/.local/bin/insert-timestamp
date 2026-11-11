@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+
+# Use local time and type without a newline or changing the clipboard.
+timestamp=$(date +%Y%m%d%H%M%S)
+
+# wtype assigns keycodes in first-seen order. XWayland clients can ignore
+# its custom keymap, so reserve the standard evdev codes: Escape=1, 1=2,
+# ..., 0=11. Releases register these keys without typing any extra text.
+set -- -s 150 -m logo -p Escape
+for digit in 1 2 3 4 5 6 7 8 9 0; do
+    set -- "$@" -p "$digit"
+done
+
+# Named keys reuse the registered codes; raw text would allocate new ones.
+while [ -n "$timestamp" ]; do
+    rest=${timestamp#?}
+    digit=${timestamp%"$rest"}
+    set -- "$@" -k "$digit"
+    timestamp=$rest
+done
+
+exec "$HOME/.local/bin/wtype" "$@"

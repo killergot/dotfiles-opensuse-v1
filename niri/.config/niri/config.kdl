@@ -3,8 +3,8 @@
 // Check the wiki for a full description of the configuration:
 // https://niri-wm.github.io/niri/Configuration:-Introduction
 
-spawn-at-startup "wl-paste" "--type" "text" "--watch" "cliphist" "-min-store-length" "2" "store"
-spawn-at-startup "wl-paste" "--type" "image" "--watch" "cliphist" "store"
+spawn-at-startup "systemctl" "--user" "import-environment" "WAYLAND_DISPLAY" "DISPLAY" "XDG_CURRENT_DESKTOP" "XDG_SESSION_TYPE" "NIRI_SOCKET"
+spawn-at-startup "systemctl" "--user" "restart" "elephant.service" "walker.service"
 spawn-at-startup "/home/rub/.local/bin/sound-mixer-follow-workspace"
 
 cursor {
@@ -609,11 +609,11 @@ binds {
     Mod+Shift+Minus { set-window-height "-10%"; }
     Mod+Shift+Equal { set-window-height "+10%"; }
 
+    // Clipboard history.
+    Mod+V { spawn "/home/rub/.local/bin/walker" "--provider" "clipboard"; }
+    Mod+B repeat=false hotkey-overlay-title="Insert timestamp: YYYYMMDDhhmmss" { spawn "/home/rub/.local/bin/insert-timestamp"; }
     // Move the focused window between the floating and the tiling layout.
-    Mod+V       { /*toggle-window-floating;*/ 
-    spawn-sh "cliphist list | fuzzel --dmenu --with-nth 2 --prompt 'Clipboard: ' | cliphist decode | wl-copy"
-
-    }
+    Mod+Ctrl+V repeat=false { toggle-window-floating; }
     Mod+Shift+V { switch-focus-between-floating-and-tiling; }
 
     // Toggle tabbed column display mode.
