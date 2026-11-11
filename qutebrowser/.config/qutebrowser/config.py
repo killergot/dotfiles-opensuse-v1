@@ -1,5 +1,10 @@
 # config.py
 config.load_autoconfig()
+
+# Keep closed tabs alive briefly for undo, shared across all windows.
+import delayed_close
+delayed_close.install(seconds=60, max_tabs=3)
+
 # config redactor by :config-edit
 c.editor.command = ["kitty", "nvim", "{file}"]
 
