@@ -4,112 +4,10 @@ local rust_filetypes = {
   rust = true,
 }
 
-local last_cargo_test = nil
 local format_buffer
 
 local function trim_text(text)
   return (text:gsub("^%s+", ""):gsub("%s+$", ""))
-end
-
-local function current_file()
-  local file = vim.api.nvim_buf_get_name(0)
-
-  if file == "" then
-    vim.notify("Save the Rust file first", vim.log.levels.WARN)
-    return
-  end
-
-  return file
-end
-
-local function project_root(file)
-  return vim.fs.root(vim.fs.dirname(file), {
-    "Cargo.toml",
-    "rust-project.json",
-    ".git",
-  }) or vim.fs.dirname(file)
-end
-
-local function terminal_command(command, cwd)
-  vim.cmd("botright 12split")
-  vim.cmd("enew")
-  vim.bo.bufhidden = "wipe"
-  vim.fn.termopen({ "sh", "-lc", command }, {
-    cwd = cwd,
-  })
-  vim.cmd("startinsert")
-end
-
-local function shellescape_list(args)
-  local escaped = {}
-
-  for _, arg in ipairs(args) do
-    table.insert(escaped, vim.fn.shellescape(arg))
-  end
-
-  return table.concat(escaped, " ")
-end
-
-local function cargo(args, cwd)
-  local command = { "cargo" }
-
-  vim.list_extend(command, args)
-  terminal_command(shellescape_list(command), cwd)
-end
-
-local function cargo_in_project(args)
-  local file = current_file()
-
-  if not file then
-    return
-  end
-
-  cargo(args, project_root(file))
-end
-
-local function cargo_run()
-  cargo_in_project({ "run" })
-end
-
-local function cargo_build()
-  cargo_in_project({ "build" })
-end
-
-local function cargo_check()
-  cargo_in_project({ "check" })
-end
-
-local function cargo_clippy()
-  cargo_in_project({ "clippy", "--all-targets", "--all-features" })
-end
-
-local function run_cargo_test(args, cwd)
-  last_cargo_test = {
-    args = vim.deepcopy(args),
-    cwd = cwd,
-  }
-
-  cargo(args, cwd)
-end
-
-local function cargo_test_all()
-  local file = current_file()
-
-  if not file then
-    return
-  end
-
-  run_cargo_test({ "test", "--all-features", "--", "--nocapture" }, project_root(file))
-end
-
-local function cargo_test_file()
-  local file = current_file()
-
-  if not file then
-    return
-  end
-
-  run_cargo_test({ "test", "--all-features", "--test", vim.fn.fnamemodify(file, ":t:r"), "--", "--nocapture" }, project_root(file))
 end
 
 local function rust_fn_name(line)
@@ -179,26 +77,6 @@ local function nearest_rust_test()
   end
 
   vim.notify("No Rust test found near cursor", vim.log.levels.WARN)
-end
-
-local function cargo_test_nearest()
-  local file = current_file()
-  local test_name = nearest_rust_test()
-
-  if not file or not test_name then
-    return
-  end
-
-  run_cargo_test({ "test", "--all-features", test_name, "--", "--nocapture" }, project_root(file))
-end
-
-local function cargo_test_last()
-  if not last_cargo_test then
-    vim.notify("No previous Cargo test run", vim.log.levels.WARN)
-    return
-  end
-
-  run_cargo_test(last_cargo_test.args, last_cargo_test.cwd)
 end
 
 local function apply_rust_highlights()
@@ -511,82 +389,17 @@ function M.setup()
       apply_rust_highlights()
       start_treesitter(event.buf)
 
-      vim.keymap.set("n", "<leader>rr", cargo_run, {
-        buffer = event.buf,
-        desc = "Cargo run",
-      })
-
-      vim.keymap.set("n", "<leader>rb", cargo_build, {
-        buffer = event.buf,
-        desc = "Cargo build",
-      })
-
-      vim.keymap.set("n", "<leader>rc", cargo_check, {
-        buffer = event.buf,
-        desc = "Cargo check",
-      })
-
-      vim.keymap.set("n", "<leader>rC", cargo_clippy, {
-        buffer = event.buf,
-        desc = "Cargo clippy",
-      })
-
-      vim.keymap.set("n", "<leader>ta", cargo_test_all, {
-        buffer = event.buf,
-        desc = "Cargo test all",
-      })
-
-      vim.keymap.set("n", "<leader>tf", cargo_test_file, {
-        buffer = event.buf,
-        desc = "Cargo test integration file",
-      })
-
-      vim.keymap.set("n", "<leader>tl", cargo_test_last, {
-        buffer = event.buf,
-        desc = "Cargo test last run",
-      })
-
-      vim.keymap.set("n", "<leader>tt", cargo_test_nearest, {
-        buffer = event.buf,
-        desc = "Cargo test nearest",
-      })
-
-      vim.keymap.set("n", "<leader>f", format_buffer, {
-        buffer = event.buf,
-        desc = "Format Rust file",
-      })
-
-      vim.keymap.set("n", "<leader>lh", toggle_inlay_hints, {
-        buffer = event.buf,
-        desc = "Toggle Rust inlay hints",
-      })
-
-      vim.keymap.set("n", "<leader>dp", insert_debug_print_word, {
-        buffer = event.buf,
-        desc = "Insert Rust debug print",
-      })
-
-      vim.keymap.set("v", "<leader>dp", insert_debug_print_selection, {
-        buffer = event.buf,
-        desc = "Insert Rust debug print",
-      })
-
-      vim.keymap.set("n", "<leader>dP", remove_debug_prints, {
-        buffer = event.buf,
-        desc = "Remove Rust debug prints",
-      })
     end,
   })
 
-  vim.api.nvim_create_user_command("CargoRun", cargo_run, {})
-  vim.api.nvim_create_user_command("CargoBuild", cargo_build, {})
-  vim.api.nvim_create_user_command("CargoCheck", cargo_check, {})
-  vim.api.nvim_create_user_command("CargoClippy", cargo_clippy, {})
-  vim.api.nvim_create_user_command("CargoTestAll", cargo_test_all, {})
-  vim.api.nvim_create_user_command("CargoTestFile", cargo_test_file, {})
-  vim.api.nvim_create_user_command("CargoTestNearest", cargo_test_nearest, {})
-  vim.api.nvim_create_user_command("CargoTestLast", cargo_test_last, {})
-  vim.api.nvim_create_user_command("CargoFmt", format_buffer, {})
+  require("rub.lang.rust").setup({
+    nearest = nearest_rust_test,
+    format = format_buffer,
+    hints = toggle_inlay_hints,
+    print = insert_debug_print_word,
+    print_visual = insert_debug_print_selection,
+    print_remove = remove_debug_prints,
+  })
 end
 
 return M

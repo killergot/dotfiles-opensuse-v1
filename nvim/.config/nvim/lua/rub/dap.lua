@@ -160,6 +160,59 @@ function M.ensure_configured()
   return true
 end
 
+function M.continue_session()
+  if dap and dap.session() then
+    remember_dap_action(dap.continue)()
+    return true
+  end
+  return false
+end
+
+function M.launch_native(ctx, program, args, cleanup)
+  if not M.ensure_configured() then if cleanup then cleanup() end; return end
+  if vim.fn.executable("gdb") ~= 1 then
+    vim.notify("Native debugging requires GDB with DAP support", vim.log.levels.WARN)
+    if cleanup then cleanup() end
+    return
+  end
+  dap.adapters.rub_gdb = { type = "executable", command = "gdb", args = { "--quiet", "--interpreter=dap" } }
+  local listener = "rub_cleanup_" .. tostring(vim.uv.hrtime())
+  local finished = false
+  local function finish(session)
+    if session and session.config.program ~= program then return end
+    if finished then return end
+    finished = true
+    dap.listeners.after.event_terminated[listener] = nil
+    dap.listeners.after.disconnect[listener] = nil
+    dap.listeners.after.event_initialized[listener] = nil
+    if cleanup then cleanup() end
+  end
+  if cleanup then
+    dap.listeners.after.event_terminated[listener] = finish
+    dap.listeners.after.disconnect[listener] = finish
+    dap.listeners.after.event_initialized[listener] = function(session)
+      if session.config.program == program then session.on_close[listener] = finish end
+    end
+  end
+  local ok, err = pcall(dap.run, { name = "Debug " .. vim.fn.fnamemodify(program, ":t"),
+    type = "rub_gdb", request = "launch", program = program, cwd = ctx.root, args = args,
+    stopAtBeginningOfMainSubprogram = false,
+  })
+  if not ok then finish(); vim.notify(tostring(err), vim.log.levels.ERROR) end
+end
+
+function M.launch_python(ctx, interpreter, options)
+  if not M.ensure_configured() then return end
+  local command, args = interpreter, { "-m", "debugpy.adapter" }
+  if vim.fn.executable("uv") == 1 then
+    command, args = "uv", { "run", "--with", "debugpy", "python", "-m", "debugpy.adapter" }
+  end
+  dap.adapters.rub_python = { type = "executable", command = command, args = args, options = { cwd = ctx.root } }
+  local config = vim.tbl_extend("force", { name = "Debug Python", type = "rub_python", request = "launch",
+    cwd = ctx.root, pythonPath = interpreter, console = "integratedTerminal" }, options)
+  dap.run(config)
+end
+
 function M.setup()
   if keymaps_configured then
     return

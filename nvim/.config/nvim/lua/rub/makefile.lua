@@ -341,8 +341,8 @@ function M.setup()
     pattern = "make",
     callback = function(event)
       vim.bo[event.buf].expandtab = false
-      vim.bo[event.buf].tabstop = 8
-      vim.bo[event.buf].shiftwidth = 8
+      vim.bo[event.buf].tabstop = 4
+      vim.bo[event.buf].shiftwidth = 4
       vim.bo[event.buf].softtabstop = 0
 
       vim.keymap.set("n", "gd", goto_definition, {

@@ -608,6 +608,9 @@ function M.setup()
       apply_c_cpp_highlights()
       start_c_cpp_treesitter(event.buf)
 
+      -- C/C++ actions are registered centrally; keep editing support for other dialects.
+      if vim.bo[event.buf].filetype == "c" or vim.bo[event.buf].filetype == "cpp" then return end
+
       vim.keymap.set("n", "<leader>f", format_buffer, {
         buffer = event.buf,
         desc = "Format C/C++ file",
@@ -628,7 +631,7 @@ function M.setup()
         desc = "Insert C printf debug print with format",
       })
 
-      vim.keymap.set("n", "<leader>dt", insert_trace_print, {
+      vim.keymap.set("n", "<leader>dT", insert_trace_print, {
         buffer = event.buf,
         desc = "Insert numbered C/C++ trace print",
       })
@@ -638,6 +641,14 @@ function M.setup()
         desc = "Remove C/C++ debug prints",
       })
     end,
+  })
+  require("rub.lang.c_cpp").setup({
+    format = format_buffer,
+    print = insert_debug_print_word,
+    print_visual = insert_debug_print_selection,
+    print_remove = remove_debug_prints,
+    print_format = insert_debug_print_with_format,
+    trace = insert_trace_print,
   })
 end
 

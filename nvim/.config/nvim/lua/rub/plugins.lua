@@ -12,8 +12,18 @@ local dap_specs = {
   { src = "https://github.com/rcarriga/nvim-dap-ui", name = "nvim-dap-ui" },
 }
 
+local context_specs = {
+  { src = "https://github.com/nvim-treesitter/nvim-treesitter-context", name = "nvim-treesitter-context" },
+}
+
+local treesitter_specs = {
+  { src = "https://github.com/nvim-treesitter/nvim-treesitter", name = "nvim-treesitter" },
+}
+
 local yazi_loaded = false
 local dap_loaded = false
+local context_loaded = false
+local treesitter_loaded = false
 
 function M.ensure_yazi()
   if yazi_loaded then
@@ -60,6 +70,54 @@ function M.ensure_dap()
   end
 
   dap_loaded = true
+  return true
+end
+
+function M.ensure_context()
+  if context_loaded then
+    return true
+  end
+
+  if not vim.pack then
+    vim.notify("vim.pack is not available; nvim-treesitter-context cannot be loaded", vim.log.levels.WARN)
+    return false
+  end
+
+  local ok, err = pcall(vim.pack.add, context_specs, {
+    confirm = false,
+    load = true,
+  })
+
+  if not ok then
+    vim.notify("nvim-treesitter-context is not available: " .. tostring(err), vim.log.levels.WARN)
+    return false
+  end
+
+  context_loaded = true
+  return true
+end
+
+function M.ensure_treesitter()
+  if treesitter_loaded then
+    return true
+  end
+
+  if not vim.pack then
+    vim.notify("vim.pack is not available; nvim-treesitter cannot be loaded", vim.log.levels.WARN)
+    return false
+  end
+
+  local ok, err = pcall(vim.pack.add, treesitter_specs, {
+    confirm = false,
+    load = true,
+  })
+
+  if not ok then
+    vim.notify("nvim-treesitter is not available: " .. tostring(err), vim.log.levels.WARN)
+    return false
+  end
+
+  treesitter_loaded = true
   return true
 end
 

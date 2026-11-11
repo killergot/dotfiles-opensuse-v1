@@ -37,6 +37,10 @@ for _, server in ipairs({
   vim.lsp.enable(server)
 end
 
+if vim.fn.executable("bash-language-server") == 1 then
+  vim.lsp.enable("bashls")
+end
+
 vim.api.nvim_create_autocmd("LspAttach", {
   callback = function(event)
     local client = vim.lsp.get_client_by_id(event.data.client_id)
@@ -56,6 +60,18 @@ vim.api.nvim_create_autocmd("LspAttach", {
       map("i", "<C-Space>", function()
         vim.lsp.completion.get()
       end, "Trigger completion")
+
+      if client.name == "clangd" then
+        for _, key in ipairs({ "<C-n>", "<C-p>" }) do
+          vim.keymap.set("i", key, function()
+            return vim.fn.pumvisible() == 1 and key or "<C-x><C-o>"
+          end, {
+            buffer = event.buf,
+            expr = true,
+            desc = "Trigger clangd completion or navigate suggestions",
+          })
+        end
+      end
     end
 
     map("n", "gd", vim.lsp.buf.definition, "Go to definition")
@@ -71,9 +87,15 @@ vim.api.nvim_create_autocmd("LspAttach", {
     map("n", "<leader>ws", vim.lsp.buf.workspace_symbol, "Workspace symbols")
     map("n", "<leader>ci", vim.lsp.buf.incoming_calls, "Incoming calls")
     map("n", "<leader>co", vim.lsp.buf.outgoing_calls, "Outgoing calls")
-    map("n", "<leader>f", function()
-      vim.lsp.buf.format({ async = true })
-    end, "Format file")
+    -- Keep the formatter (and its fallback) installed by a language module.
+    local format_map = vim.api.nvim_buf_call(event.buf, function()
+      return vim.fn.maparg("<leader>f", "n", false, true)
+    end)
+    if format_map.buffer ~= 1 then
+      map("n", "<leader>f", function()
+        vim.lsp.buf.format({ async = true })
+      end, "Format file")
+    end
 
     map("n", "<leader>e", vim.diagnostic.open_float, "Show diagnostic")
     map("n", "]d", vim.diagnostic.goto_next, "Next diagnostic")

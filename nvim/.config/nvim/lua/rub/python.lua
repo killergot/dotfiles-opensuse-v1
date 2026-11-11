@@ -1,5 +1,3 @@
-local dap = require("rub.dap")
-
 local function apply_python_highlights()
   local keyword_pink = "#e78ac3"
   local class_green = "#9ccc9c"
@@ -77,85 +75,6 @@ local function current_python_file()
   return file
 end
 
-local function python_project_root(file)
-  return vim.fs.root(vim.fs.dirname(file), {
-    "pyproject.toml",
-    "pytest.ini",
-    "tox.ini",
-    "setup.cfg",
-    "setup.py",
-    ".git",
-  }) or vim.fs.dirname(file)
-end
-
-local function pytest_fallback_command(target)
-  local target_arg = target and target ~= "" and (" " .. vim.fn.shellescape(target)) or ""
-  local missing_message = vim.fn.shellescape(
-    "Проблемы с доступом к pytest: `uv run pytest` и `pytest` не запустились."
-  )
-
-  return table.concat({
-    "uv run pytest -vv" .. target_arg,
-    "status=$?",
-    'case "$status" in',
-    "  126|127)",
-    "    pytest" .. target_arg,
-    "    status=$?",
-    '    case "$status" in',
-    "      126|127) printf '\\n%s\\n' " .. missing_message .. " ;;",
-    "    esac",
-    "    ;;",
-    "esac",
-    'exit "$status"',
-  }, "\n")
-end
-
-local last_pytest_run = nil
-
-local function run_pytest_target(target, cwd)
-  last_pytest_run = {
-    target = target,
-    cwd = cwd,
-  }
-
-  vim.cmd("botright 12split")
-  vim.cmd("enew")
-  vim.bo.bufhidden = "wipe"
-  vim.fn.termopen({ "sh", "-lc", pytest_fallback_command(target) }, {
-    cwd = cwd,
-  })
-  vim.cmd("startinsert")
-end
-
-local function run_pytest_file()
-  local file = current_python_file()
-
-  if not file then
-    return
-  end
-
-  run_pytest_target(file, python_project_root(file))
-end
-
-local function run_pytest_all()
-  local file = current_python_file()
-
-  if not file then
-    return
-  end
-
-  run_pytest_target(nil, python_project_root(file))
-end
-
-local function run_pytest_last()
-  if not last_pytest_run then
-    vim.notify("No previous pytest run", vim.log.levels.WARN)
-    return
-  end
-
-  run_pytest_target(last_pytest_run.target, last_pytest_run.cwd)
-end
-
 local function python_indent(line)
   return #(line:match("^%s*") or "")
 end
@@ -227,22 +146,6 @@ local function nearest_python_test_node()
 
   return file .. "::" .. test_name
 end
-
-local function run_pytest_nearest()
-  local file = current_python_file()
-  local node = nearest_python_test_node()
-
-  if not file or not node then
-    return
-  end
-
-  run_pytest_target(node, python_project_root(file))
-end
-
-vim.api.nvim_create_user_command("PytestFile", run_pytest_file, {})
-vim.api.nvim_create_user_command("PytestNearest", run_pytest_nearest, {})
-vim.api.nvim_create_user_command("PytestAll", run_pytest_all, {})
-vim.api.nvim_create_user_command("PytestLast", run_pytest_last, {})
 
 local function trim_text(text)
   return (text:gsub("^%s+", ""):gsub("%s+$", ""))
@@ -345,56 +248,9 @@ local function remove_python_debug_prints()
   vim.notify("Removed " .. removed .. " Python debug print" .. (removed == 1 and "" or "s"), vim.log.levels.INFO)
 end
 
-vim.api.nvim_create_autocmd("FileType", {
-  pattern = "python",
-  callback = function(event)
-    vim.keymap.set("n", "<leader>ta", run_pytest_all, {
-      buffer = event.buf,
-      desc = "Pytest all",
-    })
-
-    vim.keymap.set("n", "<leader>tf", run_pytest_file, {
-      buffer = event.buf,
-      desc = "Pytest current file",
-    })
-
-    vim.keymap.set("n", "<leader>tl", run_pytest_last, {
-      buffer = event.buf,
-      desc = "Pytest last run",
-    })
-
-    vim.keymap.set("n", "<leader>tt", run_pytest_nearest, {
-      buffer = event.buf,
-      desc = "Pytest nearest test",
-    })
-
-    vim.keymap.set("n", "<leader>dp", insert_python_debug_print_word, {
-      buffer = event.buf,
-      desc = "Insert Python debug print",
-    })
-
-    vim.keymap.set("v", "<leader>dp", insert_python_debug_print_selection, {
-      buffer = event.buf,
-      desc = "Insert Python debug print",
-    })
-
-    vim.keymap.set("n", "<leader>dP", remove_python_debug_prints, {
-      buffer = event.buf,
-      desc = "Remove Python debug prints",
-    })
-
-    vim.keymap.set("n", "<leader>dt", dap.run_python(function()
-      require("dap-python").test_method()
-    end, "DAP pytest method"), {
-      buffer = event.buf,
-      desc = "DAP pytest nearest test",
-    })
-
-    vim.keymap.set("n", "<leader>dC", dap.run_python(function()
-      require("dap-python").test_class()
-    end, "DAP pytest class"), {
-      buffer = event.buf,
-      desc = "DAP pytest class",
-    })
-  end,
+require("rub.lang.python").setup({
+  nearest = nearest_python_test_node,
+  print = insert_python_debug_print_word,
+  print_visual = insert_python_debug_print_selection,
+  print_remove = remove_python_debug_prints,
 })
