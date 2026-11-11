@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -u
+
+nvim_socket=${1:?Neovim socket is required}
+start_path=${2:?Starting path is required}
+chooser_file=$(mktemp /tmp/nvim-yazi-chooser.XXXXXXXX) || exit 1
+cwd_file=$(mktemp /tmp/nvim-yazi-cwd.XXXXXXXX) || {
+    rm -f -- "$chooser_file"
+    exit 1
+}
+trap 'rm -f -- "$chooser_file" "$cwd_file"' EXIT
+
+yazi --chooser-file="$chooser_file" --cwd-file="$cwd_file" "$start_path" || exit $?
+
+if [[ ! -S "$nvim_socket" ]]; then
+    printf 'Neovim session is no longer available: %s\n' "$nvim_socket" >&2
+    exit 1
+fi
+
+result=$(nvim --server "$nvim_socket" --remote-expr "v:lua.require('rub.yazi').open_chooser('$chooser_file', '$cwd_file')") || exit $?
+
+# Keep the Kitty overlay in front until Neovim has actually exited. Otherwise
+# its old screen is briefly exposed after Yazi closes.
+if [[ $result == 0 ]]; then
+    for ((attempt = 0; attempt < 100; attempt++)); do
+        [[ -S "$nvim_socket" ]] || break
+        sleep 0.01
+    done
+fi
