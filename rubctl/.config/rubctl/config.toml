@@ -2,8 +2,18 @@
 enabled = true
 root = "~/.terminal-images"
 mode = "selected"
-selected_dirs = ["normal"]
+selected_dirs = [
+    "nastya",
+    "normal",
+    "not_normal",
+    "test",
+]
 recursive = true
 
 [vpn]
 command = "vpn"
+
+[power]
+display_output = "eDP-1"
+low_refresh_mode = "2560x1600@60.030"
+high_refresh_mode = "2560x1600@120.017"
