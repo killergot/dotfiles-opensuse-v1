@@ -1,5 +1,19 @@
 [mgr]
 prepend_keymap = [
+	{ on = "<Enter>", run = "plugin smart-enter", desc = "Enter directory or open file" },
+	{ on = [ "g", "P" ], run = "plugin create-project", desc = "Create project (Rust / Python / C)" },
+	{ on = [ "п", "З" ], run = "plugin create-project", desc = "Create project (Rust / Python / C)" },
+
+	# File operations: copy/cut here means yazi's internal yank buffer, then paste with p.
+	{ on = [ "y" ], run = "yank", desc = "Copy selected files" },
+	{ on = [ "x" ], run = "yank --cut", desc = "Cut selected files" },
+	{ on = [ "p" ], run = "paste", desc = "Paste yanked files" },
+
+	# Russian layout mirrors for common file operations.
+	{ on = [ "н" ], run = "yank", desc = "Copy selected files" },
+	{ on = [ "ч" ], run = "yank --cut", desc = "Cut selected files" },
+	{ on = [ "з" ], run = "paste", desc = "Paste yanked files" },
+
 	{ on = [ "g", "h" ], run = "cd ~", desc = "Cd home" },
 	{ on = [ "g", "c" ], run = "cd ~/.config", desc = "Cd config" },
 	{ on = [ "g", "n" ], run = "cd ~/.config/nvim", desc = "Cd nvim config" },
@@ -11,5 +25,26 @@ prepend_keymap = [
 	{ on = [ "g", "f" ], run = 'search_do --via=fd --args="-d 3"', desc = "Flat view" },
 	{ on = [ "g", "r" ], run = 'shell -- ya emit cd "$(git rev-parse --show-toplevel)"', desc = "Cd git root" },
 
-	{ on = [ "y", "p" ], run = 'shell -- for path in %s; do echo "$path"; done | wl-copy', desc = "Copy selected paths" },
+	# Clipboard helpers for names and paths.
+	{ on = [ "c", "n" ], run = 'shell -- for path in %s; do basename "$path"; done | wl-copy', desc = "Copy filenames" },
+	{ on = [ "c", "r" ], run = 'shell -- for path in %s; do realpath --relative-to="$PWD" "$path"; done | wl-copy', desc = "Copy relative paths" },
+	{ on = [ "c", "a" ], run = 'shell -- for path in %s; do realpath "$path"; done | wl-copy', desc = "Copy absolute paths" },
+	{ on = [ "c", "p" ], run = 'shell -- for path in %s; do echo "$path"; done | wl-copy', desc = "Copy selected paths" },
+
+	# Russian layout mirrors for the custom g/y sequences above.
+	{ on = [ "п", "р" ], run = "cd ~", desc = "Cd home" },
+	{ on = [ "п", "с" ], run = "cd ~/.config", desc = "Cd config" },
+	{ on = [ "п", "т" ], run = "cd ~/.config/nvim", desc = "Cd nvim config" },
+	{ on = [ "п", "В" ], run = "cd ~/dotfiles", desc = "Cd dotfiles" },
+	{ on = [ "п", "в" ], run = "cd ~/Downloads", desc = "Cd downloads" },
+	{ on = [ "п", "щ" ], run = "cd ~/Documents", desc = "Cd documents" },
+	{ on = [ "п", "з" ], run = "cd ~/Pictures", desc = "Cd pictures" },
+
+	{ on = [ "п", "а" ], run = 'search_do --via=fd --args="-d 3"', desc = "Flat view" },
+	{ on = [ "п", "к" ], run = 'shell -- ya emit cd "$(git rev-parse --show-toplevel)"', desc = "Cd git root" },
+
+	{ on = [ "с", "т" ], run = 'shell -- for path in %s; do basename "$path"; done | wl-copy', desc = "Copy filenames" },
+	{ on = [ "с", "к" ], run = 'shell -- for path in %s; do realpath --relative-to="$PWD" "$path"; done | wl-copy', desc = "Copy relative paths" },
+	{ on = [ "с", "ф" ], run = 'shell -- for path in %s; do realpath "$path"; done | wl-copy', desc = "Copy absolute paths" },
+	{ on = [ "с", "з" ], run = 'shell -- for path in %s; do echo "$path"; done | wl-copy', desc = "Copy selected paths" },
 ]
