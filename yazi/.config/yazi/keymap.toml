@@ -1,5 +1,8 @@
 [mgr]
 prepend_keymap = [
+    { on = "<F6>", run = "plugin toggle-pane min-preview", desc = "Show/hide preview" },
+    { on = "<F7>", run = "plugin toggle-pane max-preview", desc = "Maximize/restore preview" },
+    { on = "<F8>", run = "plugin toggle-pane reset", desc = "Reset pane layout" },
 	{ on = "<Enter>", run = "plugin smart-enter", desc = "Enter directory or open file" },
 	{ on = [ "g", "P" ], run = "plugin create-project", desc = "Create project (Rust / Python / C)" },
 	{ on = [ "п", "З" ], run = "plugin create-project", desc = "Create project (Rust / Python / C)" },
