@@ -17,6 +17,7 @@ video/quicktime=vlc.desktop;io.github.celluloid_player.Celluloid.desktop;kitty.d
 text/x-genie=nvim.desktop;
 
 [Default Applications]
+application/pdf=firefox.desktop
 x-scheme-handler/http=firefox.desktop
 x-scheme-handler/https=firefox.desktop
 x-scheme-handler/chrome=firefox.desktop

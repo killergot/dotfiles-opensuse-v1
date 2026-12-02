@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export PATH="$PATH:/usr/sbin:/sbin"
+app=/home/rub/.local/opt/containerlab-desktop-0.3.0/app/containerlab-desktop.bin
+printf -v launch_command '%q ' /home/rub/.local/bin/containerlab-desktop "$@"
+# Refresh supplementary groups for sessions started before installation.
+if ! id -nG | grep -qw docker; then
+  exec sg docker -c "$launch_command"
+fi
+if ! id -nG | grep -qw clab_admins; then
+  exec sg clab_admins -c "$launch_command"
+fi
+if ! id -nG | grep -qw wireshark; then
+  exec sg wireshark -c "$launch_command"
+fi
+exec "$app" --ozone-platform=wayland "$@"

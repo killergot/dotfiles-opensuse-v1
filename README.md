@@ -14,6 +14,7 @@ Each top-level directory is a package:
 - `btop` -> `.config/btop`
 - `niri` -> `.config/niri`
 - `waybar` -> `.config/waybar`
+- `wireplumber` -> `.config/wireplumber`
 - `mako` -> `.config/mako`
 - `qutebrowser` -> `.config/qutebrowser`
 - `nvim` -> `.config/nvim`

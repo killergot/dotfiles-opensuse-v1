@@ -23,6 +23,15 @@ image_quality = 80
 edit = [
 	{ run = "nvim %s", block = true, desc = "nvim", for = "unix" },
 ]
+ghostwriter = [
+	{ run = "flatpak run --file-forwarding org.kde.ghostwriter @@ %s1 @@", orphan = true, desc = "Ghostwriter", for = "unix" },
+]
+okular = [
+	{ run = "flatpak run --file-forwarding org.kde.okular @@ %s1 @@", orphan = true, desc = "Okular", for = "unix" },
+]
+glow = [
+	{ run = "glow -p -- %s1", block = true, desc = "Glow", for = "unix" },
+]
 open = [
 	{ run = "xdg-open %s1", orphan = true, desc = "System default", for = "unix" },
 ]
@@ -50,13 +59,14 @@ prepend_rules = [
 	{ url = "*.{html,htm,xhtml,HTML,HTM,XHTML}", use = ["edit", "browser"] },
 	{ mime = "text/html", use = ["edit", "browser"] },
 	{ mime = "application/xhtml+xml", use = ["edit", "browser"] },
+	{ url = "*.md", use = ["edit", "ghostwriter", "okular", "open", "glow"] },
 	{ mime = "text/*", use = ["edit", "open"] },
 	{ mime = "application/json", use = ["edit", "open"] },
-	{ url = "*.{toml,lua,md,json,yml,yaml,ini,conf,sh,fish,zsh,bash,py,js,ts,tsx,jsx,rs,go,c,cpp,h,hpp,css,html,xml,sql,env}", use = ["edit", "open"] },
+	{ url = "*.{toml,lua,json,yml,yaml,ini,conf,sh,fish,zsh,bash,py,js,ts,tsx,jsx,rs,go,c,cpp,h,hpp,css,html,xml,sql,env}", use = ["edit", "open"] },
 	{ mime = "image/*", use = ["open", "image"] },
 	{ mime = "video/*", use = ["open", "media"] },
 	{ mime = "audio/*", use = ["open", "media"] },
-	{ mime = "application/pdf", use = ["open", "browser"] },
+	{ mime = "application/pdf", use = ["browser", "office", "open"] },
 ]
 
 [which]
@@ -74,3 +84,11 @@ group = "git"
 url = "*/"
 run = "git"
 group = "git"
+
+[[plugin.prepend_previewers]]
+mime = "video/*"
+run = "video-loop"
+
+[[plugin.prepend_preloaders]]
+mime = "video/*"
+run = "noop"

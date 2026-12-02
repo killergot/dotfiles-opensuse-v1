@@ -7,6 +7,8 @@ nvim.log
 .dotfiles-backup-*
 
 # Runtime/cache files that should not be committed accidentally.
+__pycache__/
+*.py[cod]
 **/Cache/
 **/Code Cache/
 **/GPUCache/
