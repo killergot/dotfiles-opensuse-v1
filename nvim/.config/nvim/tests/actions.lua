@@ -29,12 +29,14 @@ local function output()
       vim.list_extend(lines, vim.api.nvim_buf_get_lines(buf, 0, -1, false))
     end
   end
+  local context = vim.fn.getqflist({ context = 0 }).context
+  if type(context) == "table" and context.output then table.insert(lines, context.output) end
   return table.concat(lines, "\n")
 end
 local function run(action, buf, expected)
   local count = #warnings
   A.invoke(action, buf)
-  local ok = vim.wait(30000, function() return output():find(expected, 1, true) ~= nil or #warnings > count end, 20)
+  local ok = vim.wait(30000, function() return output():find(expected, 1, true) ~= nil or (#warnings > count and not warnings[#warnings]:find("quickfix entries", 1, true)) end, 20)
   assert(ok and output():find(expected, 1, true), action .. ": " .. table.concat(warnings, "\n") .. "\n" .. output())
   assert(vim.wait(10000, function()
     for _, b in ipairs(vim.api.nvim_list_bufs()) do

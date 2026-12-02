@@ -63,6 +63,10 @@ local common_lsp_lines = {
   "<leader>e  показать ошибку под курсором",
   "]d / [d     следующая / предыдущая diagnostic",
   "<leader>q  diagnostics в location list",
+  "rb / rc / rC: результаты сборки и проверок в quickfix",
+  ":copen; :cnext / :cprev — список и переходы к ошибкам",
+  ":ProjectOutput — полный вывод выбранной проверки",
+  ":ProjectStop — остановить проверку текущего проекта (из исходника)",
   "",
   "Comments",
   "gcc         добавить / убрать comment на текущей строке",
@@ -86,6 +90,9 @@ local language_lsp_help = {
   },
   python = {
     "Python: LSP — Pyright + Ruff; тесты — pytest; отладка — debugpy.",
+    "rc: pyright --pythonpath <Python проекта> --outputjson — синтаксис и типы проекта.",
+    "rC: ruff check . — линтер проекта; f: Ruff format.",
+    "Ruff: одна версия из uv tool install ruff для LSP, lint и format.",
     "",
   },
   rust = {

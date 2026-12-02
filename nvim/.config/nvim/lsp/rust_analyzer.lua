@@ -9,7 +9,7 @@ return {
   settings = {
     ["rust-analyzer"] = {
       cargo = {
-        allFeatures = true,
+        allFeatures = false,
       },
       check = {
         command = "clippy",

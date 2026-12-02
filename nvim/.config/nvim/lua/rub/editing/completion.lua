@@ -16,86 +16,49 @@ local callable_completion_kinds = {
   [vim.lsp.protocol.CompletionItemKind.Constructor] = true,
 }
 
-local function is_expression_start(char)
-  return char ~= "" and not char:match("[%s,;:%)%]%}]")
+local M = {}
+
+-- Only a plain, accepted callable at a stable insertion point is safe to augment.
+-- Snippets and complex edits belong to the LSP client. Never wrap adjacent code.
+function M.plan(item, word, line, col, reason, snippet_active)
+  if reason ~= "accept" or snippet_active or not item or not callable_completion_kinds[item.kind] then return end
+  if item.insertTextFormat == vim.lsp.protocol.InsertTextFormat.Snippet
+      or item.command or (item.additionalTextEdits and #item.additionalTextEdits > 0) then return end
+  local inserted = item.textEdit and item.textEdit.newText or item.insertText or word
+  if type(inserted) ~= "string" or not inserted:match("^[%a_][%w_]*$") or inserted ~= word then return end
+  local prefix, suffix = line:sub(1, col), line:sub(col + 1)
+  if prefix:sub(-#word) ~= word then return end
+  local before = prefix:sub(1, #prefix - #word)
+  if before:match("[%w_]$") then return end
+  if not suffix:match("^%s*$") and not suffix:match("^%s*[,;%)%]%}]") then return end
+  return prefix .. "()" .. suffix, col + 1
 end
 
-local function find_expression_end(line, start_col)
-  local quote = nil
-  local escaped = false
-  local depth = 0
-
-  for col = start_col, #line do
-    local char = line:sub(col, col)
-
-    if quote then
-      if escaped then
-        escaped = false
-      elseif char == "\\" then
-        escaped = true
-      elseif char == quote then
-        quote = nil
-      end
-    elseif char == "'" or char == '"' then
-      quote = char
-    elseif char == "(" or char == "[" or char == "{" then
-      depth = depth + 1
-    elseif char == ")" or char == "]" or char == "}" then
-      if depth == 0 then
-        return col - 1
-      end
-
-      depth = depth - 1
-    elseif depth == 0 and char:match("[%s,;:]") then
-      return col - 1
-    end
-  end
-
-  return #line
-end
-
-local function add_call_parentheses_after_completion()
-  local cursor = vim.api.nvim_win_get_cursor(0)
-  local row = cursor[1]
-  local col = cursor[2]
+function M.on_done(event, completed)
+  local item = vim.tbl_get(completed, "user_data", "nvim", "lsp", "completion_item")
+  local client_id = vim.tbl_get(completed, "user_data", "nvim", "lsp", "client_id")
+  local client = client_id and vim.lsp.get_client_by_id(client_id)
+  -- A deferred completionItem/resolve may add imports. Changing changedtick here
+  -- would cause Neovim to discard those edits, so leave such items to the server.
+  if client and vim.tbl_get(client.server_capabilities, "completionProvider", "resolveProvider") then return end
+  local buf, win = vim.api.nvim_get_current_buf(), vim.api.nvim_get_current_win()
+  local cursor = vim.api.nvim_win_get_cursor(win)
   local line = vim.api.nvim_get_current_line()
-  local next_char = line:sub(col + 1, col + 1)
-
-  if next_char == "(" then
-    return
-  end
-
-  if is_expression_start(next_char) then
-    local expression_end = find_expression_end(line, col + 1)
-    local updated_line = line:sub(1, col) .. "(" .. line:sub(col + 1, expression_end) .. ")" .. line:sub(expression_end + 1)
-
-    vim.api.nvim_set_current_line(updated_line)
-    vim.api.nvim_win_set_cursor(0, { row, expression_end + 1 })
-    return
-  end
-
-  vim.api.nvim_set_current_line(line:sub(1, col) .. "()" .. line:sub(col + 1))
-  vim.api.nvim_win_set_cursor(0, { row, col + 1 })
+  local tick = vim.api.nvim_buf_get_changedtick(buf)
+  local updated, col = M.plan(item, completed.word, line, cursor[2], event.reason, vim.snippet.active())
+  if not updated then return end
+  vim.schedule(function()
+    if vim.api.nvim_get_current_buf() ~= buf or vim.api.nvim_get_current_win() ~= win
+        or vim.api.nvim_buf_get_changedtick(buf) ~= tick
+        or not vim.deep_equal(vim.api.nvim_win_get_cursor(win), cursor)
+        or vim.api.nvim_get_mode().mode:sub(1, 1) ~= "i" or vim.snippet.active() then return end
+    vim.api.nvim_buf_set_lines(buf, cursor[1] - 1, cursor[1], false, { updated })
+    vim.api.nvim_win_set_cursor(win, { cursor[1], col })
+  end)
 end
-
-local completion_helpers_group = vim.api.nvim_create_augroup("rub_completion_helpers", { clear = true })
 
 vim.api.nvim_create_autocmd("CompleteDone", {
-  group = completion_helpers_group,
-  callback = function()
-    local completed_item = vim.v.event.completed_item or vim.v.completed_item or {}
-    local completion_item = vim.tbl_get(completed_item, "user_data", "nvim", "lsp", "completion_item")
-
-    if not completion_item or not callable_completion_kinds[completion_item.kind] then
-      return
-    end
-
-    local bufnr = vim.api.nvim_get_current_buf()
-
-    vim.schedule(function()
-      if vim.api.nvim_get_current_buf() == bufnr then
-        add_call_parentheses_after_completion()
-      end
-    end)
-  end,
+  group = vim.api.nvim_create_augroup("rub_completion_helpers", { clear = true }),
+  callback = function() M.on_done(vim.v.event, vim.v.completed_item or {}) end,
 })
+return M

@@ -166,11 +166,14 @@ end
 function M.task(ctx, task, kind)
   if not M.save(ctx) then return end
   local id = key(ctx)
+  local results = require("rub.results")
+  if results.running[id] then M.warn("A project check is running; use :ProjectStop first"); return end
   local old = terminals[id]
   if old and vim.fn.jobwait({ old.job }, 0)[1] == -1 then
     M.warn("A project task is still running; stop it with Ctrl-C first")
     return
   end
+  if ctx.result_action then return results.start(ctx, task, id) end
   local steps = {}
   for _, argv in ipairs(task.before or {}) do table.insert(steps, command(argv)) end
   table.insert(steps, command(task.argv))
@@ -237,6 +240,7 @@ end
 function M.invoke(action, buf)
   local ctx = M.context(buf)
   if not ctx then return end
+  if action == "build" or action == "check" or action == "lint" then ctx.result_action = action end
   local ok, err = pcall(function()
     if action == "run_last" or action == "test_last" then
       M.repeat_task(ctx, action == "run_last" and "run" or "test")
@@ -305,4 +309,9 @@ for name, action in pairs({ ProjectRun = "run", ProjectRunFile = "run_file", Pro
   vim.api.nvim_create_user_command(name, function() M.invoke(action) end, {})
 end
 
+vim.api.nvim_create_user_command("ProjectOutput", function() require("rub.results").output() end, {})
+vim.api.nvim_create_user_command("ProjectStop", function()
+  local ctx = M.context()
+  if ctx then require("rub.results").stop(key(ctx)) end
+end, {})
 return M

@@ -122,9 +122,21 @@ function M.setup(edit)
         A.warn("This file is not a Cargo bin/example entry point; use rr to run the project")
       end)
     end,
-    build = function(ctx) A.task(ctx, cargo_task({ "build" })) end,
-    check = function(ctx) A.task(ctx, cargo_task({ "check" })) end,
-    lint = function(ctx) A.task(ctx, cargo_task({ "clippy", "--all-targets" })) end,
+    build = function(ctx)
+      local task = cargo_task({ "build", "--message-format=json" })
+      task.result_format = "cargo"
+      A.task(ctx, task)
+    end,
+    check = function(ctx)
+      local task = cargo_task({ "check", "--message-format=json" })
+      task.result_format = "cargo"
+      A.task(ctx, task)
+    end,
+    lint = function(ctx)
+      local task = cargo_task({ "clippy", "--all-targets", "--message-format=json" })
+      task.result_format = "cargo"
+      A.task(ctx, task)
+    end,
     test_all = function(ctx) A.task(ctx, cargo_task({ "test", "--", "--nocapture" }), "test") end,
     test_file = function(ctx)
       metadata(ctx, function(targets)

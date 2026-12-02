@@ -1,19 +1,9 @@
 local A = require("rub.actions")
 local M = {}
 
-function M.root(file)
-  return A.root(file, { "pyproject.toml", "pytest.ini", "tox.ini", "setup.cfg", "setup.py", ".git" })
-end
-
-function M.python(ctx)
-  if vim.fn.executable("uv") == 1 and vim.fn.filereadable(ctx.root .. "/pyproject.toml") == 1 then
-    return { "uv", "run", "python" }
-  end
-  for _, env in ipairs({ ctx.root .. "/.venv", vim.env.VIRTUAL_ENV or "", vim.env.CONDA_PREFIX or "" }) do
-    if env ~= "" and vim.fn.executable(env .. "/bin/python") == 1 then return { env .. "/bin/python" } end
-  end
-  return { vim.fn.executable("python3") == 1 and "python3" or "python" }
-end
+local env = require("rub.python_env")
+M.root = env.root
+M.python = env.command
 
 local function argv(ctx, args)
   return vim.list_extend(M.python(ctx), args)
@@ -36,12 +26,12 @@ function M.setup(edit)
   end
   local actions = {
     run_file = function(ctx) A.task(ctx, { argv = argv(ctx, { ctx.file }) }, "run") end,
-    check = function(ctx) A.task(ctx, { argv = argv(ctx, { "-m", "compileall", "-q", ctx.file }) }) end,
+    check = function(ctx)
+      local python = env.resolve(ctx)
+      A.task(ctx, { argv = { "pyright", "--pythonpath", python, "--outputjson" }, result_format = "pyright" })
+    end,
     lint = function(ctx)
-      local cmd = M.python(ctx)
-      if cmd[1] == "uv" then cmd = { "uv", "run", "ruff", "check", "." }
-      else vim.list_extend(cmd, { "-m", "ruff", "check", "." }) end
-      A.task(ctx, { argv = cmd })
+      A.task(ctx, { argv = vim.list_extend(env.ruff(), { "check", ".", "--output-format=json" }), result_format = "ruff" })
     end,
     test_all = function(ctx) test(ctx, "") end,
     test_file = function(ctx) test(ctx, ctx.file) end,
@@ -76,9 +66,7 @@ function M.setup(edit)
           vim.lsp.buf.format({ bufnr = ctx.buf, name = "ruff", async = false }); return
         end
       end
-      local cmd = M.python(ctx)
-      if cmd[1] == "uv" then cmd = { "uv", "run", "ruff" }
-      else vim.list_extend(cmd, { "-m", "ruff" }) end
+      local cmd = env.ruff()
       vim.list_extend(cmd, { "format", "--stdin-filename", ctx.file, "-" })
       local tick = vim.api.nvim_buf_get_changedtick(ctx.buf)
       vim.system(cmd, { cwd = ctx.root, text = true, stdin = table.concat(vim.api.nvim_buf_get_lines(ctx.buf, 0, -1, false), "\n") .. "\n" }, function(result)
@@ -100,7 +88,7 @@ function M.setup(edit)
     end,
     commands = { PythonRun = "run", PythonRunFile = "run_file", PytestAll = "test_all", PytestFile = "test_file",
       PytestNearest = "test_nearest", PytestLast = "test_last" },
-    notes = { "Python: uv project → .venv → active environment → system Python.", "rr defaults to the current script; configure targets for modules/apps.", "" },
+    notes = { "Python: uv project → .venv → active environment → system Python.", "rc: pyright --pythonpath <project Python> --outputjson (whole project; includes syntax/type errors).", "rC: ruff check .; build/check/lint results → quickfix (:copen).", "rr defaults to the current script; configure targets for modules/apps.", "" },
   })
 end
 return M
