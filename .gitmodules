@@ -1,0 +1,3 @@
+[submodule "niri-sound-mixer"]
+	path = niri-sound-mixer
+	url = https://github.com/killergot/niri-sound-mixer.git

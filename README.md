@@ -13,6 +13,7 @@ Each top-level directory is a package:
 - `kitty` -> `.config/kitty`
 - `btop` -> `.config/btop`
 - `niri` -> `.config/niri`
+- `niri-sound-mixer` -> audio scripts in `.local/bin` (Git submodule)
 - `waybar` -> `.config/waybar`
 - `wireplumber` -> `.config/wireplumber`
 - `mako` -> `.config/mako`
@@ -30,9 +31,12 @@ Each top-level directory is a package:
 Clone the repo into the home directory:
 
 ```sh
-git clone <your-repo-url> ~/dotfiles
+git clone --recurse-submodules <your-repo-url> ~/dotfiles
 cd ~/dotfiles
 ```
+
+For an existing checkout, run `git submodule update --init --recursive` after
+pulling. The mixer submodule includes its own runtime dependency list.
 
 Install everything with the bundled symlink installer:
 
@@ -56,7 +60,7 @@ If `stow` is installed, the same package layout can be used directly:
 
 ```sh
 cd ~/dotfiles
-stow -t "$HOME" shell fish kitty btop niri waybar qutebrowser nvim thunar readline vieb yazi nwg-look xsettingsd xdg nuxt
+stow -t "$HOME" shell fish kitty btop niri niri-sound-mixer waybar qutebrowser nvim thunar readline vieb yazi nwg-look xsettingsd xdg nuxt
 ```
 
 On openSUSE, install stow with:

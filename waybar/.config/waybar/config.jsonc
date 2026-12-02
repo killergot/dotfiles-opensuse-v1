@@ -153,7 +153,7 @@
         },
         "scroll-step": 10,
         "on-click": "pactl set-sink-mute @DEFAULT_SINK@ toggle",
-        "on-click-right": "/home/rub/.local/bin/sound-volume popup",
+        "on-click-right": "\"$HOME/.local/bin/sound-volume\" popup",
         "tooltip": true
     },
 

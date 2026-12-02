@@ -46,6 +46,14 @@ link_file() {
 }
 
 list_package_files() {
+  if [ "$package" = niri-sound-mixer ]; then
+    git -C "$package_dir" ls-files --cached -- .local/bin/ |
+      while IFS= read -r rel; do
+        printf '%s\n' "$package_dir/$rel"
+      done
+    return
+  fi
+
   if git -C "$repo_dir" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     git -C "$repo_dir" ls-files --cached --others --exclude-standard -- "$package" | sort |
       while IFS= read -r rel; do
@@ -62,6 +70,11 @@ list_package_files() {
 install_package() {
   package=$1
   package_dir=$repo_dir/$package
+
+  if [ "$package" = niri-sound-mixer ] && [ ! -e "$package_dir/.git" ]; then
+    printf '%s\n' "error: initialize niri-sound-mixer with git submodule update --init --recursive" >&2
+    return 1
+  fi
 
   if [ ! -d "$package_dir" ]; then
     printf 'error: unknown package: %s\n' "$package" >&2
